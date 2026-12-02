@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>No Connection - BonAgri</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #f7f9f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: #1a2e22;
+      text-align: center;
+    }
+    .card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 28px;
+      padding: 40px 24px 32px 24px;
+      box-shadow: 0 10px 30px rgba(15, 61, 35, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .icon-container {
+      width: 100px;
+      height: 100px;
+      background: #eef7f0;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .icon-svg {
+      width: 52px;
+      height: 52px;
+      stroke: #0f3d23;
+      stroke-width: 1.8;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .alert-dot {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 14px;
+      height: 14px;
+      background: #eab308;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: #0f3d23;
+      margin-bottom: 12px;
+      letter-spacing: -0.4px;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #4b6354;
+      margin-bottom: 28px;
+    }
+    .btn-retry {
+      width: 100%;
+      background: #0f3d23;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 15px 24px;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(15, 61, 35, 0.25);
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn-retry:active {
+      transform: scale(0.98);
+      background: #092616;
+    }
+    .btn-spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .status-msg {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #839b8c;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-container">
+      <svg class="icon-svg" viewBox="0 0 24 24">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+        <line x1="2" y1="2" x2="22" y2="22"></line>
+      </svg>
+      <div class="alert-dot"></div>
+    </div>
+    
+    <h1>Ooops!</h1>
+    <p>
+      It seems there is something wrong with your internet connection or the server took too long to respond.<br/>
+      Please check your network and try again.
+    </p>
+
+    <button class="btn-retry" id="retryBtn" onclick="retryConnection()">
+      <span class="btn-spinner" id="spinner"></span>
+      <span id="btnText">TRY AGAIN</span>
+    </button>
+    <div class="status-msg" id="statusMsg"></div>
+  </div>
+
+  <script>
+    const TARGET_URL = "https://bonagri-web.onrender.com";
+
+    function retryConnection() {
+      const btn = document.getElementById("retryBtn");
+      const spinner = document.getElementById("spinner");
+      const btnText = document.getElementById("btnText");
+      const statusMsg = document.getElementById("statusMsg");
+
+      spinner.style.display = "inline-block";
+      btnText.innerText = "CONNECTING...";
+      statusMsg.innerText = "Checking connection...";
+      btn.disabled = true;
+
+      fetch(TARGET_URL + "/favicon.ico", { mode: 'no-cors', cache: 'no-store' })
+        .then(() => {
+          window.location.href = TARGET_URL;
+        })
+        .catch(() => {
+          setTimeout(() => {
+            spinner.style.display = "none";
+            btnText.innerText = "TRY AGAIN";
+            statusMsg.innerText = "Still no connection. Tap to retry.";
+            btn.disabled = false;
+          }, 1500);
+        });
+    }
+
+    // Auto-retry when network comes back online
+    window.addEventListener("online", () => {
+      retryConnection();
+    });
+  </script>
+</body>
+</html>

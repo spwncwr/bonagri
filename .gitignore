@@ -10,3 +10,6 @@ coverage/
 # Local test artifacts (never commit)
 .e2e/
 .runtime-test/
+
+android/
+dist/

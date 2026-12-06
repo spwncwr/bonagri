@@ -129,3 +129,31 @@ test("the product screen hands ordering to the checkout split", () => {
   // A guest is sent to sign in instead of being shown a form that 401s.
   assert.match(shell, /promptSignIn\("order this product"\)/);
 });
+
+test("the sign-in sheet mounts on the product screen too", () => {
+  // The product screen early-returns its own <main>, so a sheet rendered
+  // only inside the main return never mounts there: promptSignIn() would set
+  // state nothing draws and "Buy now" would dead-end for guests. Hoist the
+  // element above that return so both views consume the same sheet.
+  const hoist = shell.indexOf("const signInSheet = (");
+  const productReturn = shell.indexOf("if (selectedProduct) {");
+
+  assert.ok(hoist !== -1, "the sheet must be hoisted into an element");
+  assert.ok(productReturn !== -1, "the product screen must still early-return");
+  assert.ok(
+    hoist < productReturn,
+    "the hoist must precede the product-screen early return",
+  );
+
+  // exactly one construction, mounted by both returns
+  assert.strictEqual(
+    (shell.match(/<SignInSheet/g) ?? []).length,
+    1,
+    "SignInSheet must be constructed exactly once",
+  );
+  assert.strictEqual(
+    (shell.match(/\{signInSheet\}/g) ?? []).length,
+    2,
+    "both returns must mount the hoisted sheet",
+  );
+});

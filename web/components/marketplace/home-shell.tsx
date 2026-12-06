@@ -1797,6 +1797,18 @@ export default function HomeShell({
           slug: CATEGORY_SLUGS[name] ?? "",
         }));
 
+  // The sign-in sheet is hoisted ABOVE the product-screen early return: that
+  // view returns its own <main>, so anything declared only in the main return
+  // further down never mounts there — promptSignIn() would set state that
+  // nothing draws, leaving "Buy now" (and the reviews sign-in) dead for guests.
+  const signInSheet = (
+    <SignInSheet
+      open={authPromptAction !== null}
+      action={authPromptAction}
+      onClose={closeAuthPrompt}
+    />
+  );
+
   // --- Product viewing screen (CP17) ------------------------------------------
   // A full-screen view (not a modal) showing every piece of data the app has
   // for this product, the purchase panel, and the real reviews/ratings.
@@ -2269,6 +2281,8 @@ export default function HomeShell({
             </button>
           </div>
         </div>
+
+        {signInSheet}
       </main>
     );
   }
@@ -4043,11 +4057,8 @@ export default function HomeShell({
         />
       ) : null}
 
-      <SignInSheet
-        open={authPromptAction !== null}
-        action={authPromptAction}
-        onClose={closeAuthPrompt}
-      />
+      {/* Mounted from the hoisted element so both returns share one sheet. */}
+      {signInSheet}
 
       {/* Quick-add confirmation (mobile grid) — real cart state only. */}
       {flash ? (

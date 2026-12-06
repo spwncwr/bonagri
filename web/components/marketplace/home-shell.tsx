@@ -431,34 +431,14 @@ export default function HomeShell({
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [ordering, setOrdering] = useState(false);
   const [orderError, setOrderError] = useState("");
+  // Saved addresses only feed the desktop header's "Deliver to" chip. The
+  // product screen does not collect delivery details — address selection
+  // belongs to the checkout delivery step.
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState("");
-  const [addressesLoading, setAddressesLoading] = useState(false);
-  const [addressError, setAddressError] = useState("");
-  const [showAddressForm, setShowAddressForm] = useState(false);
-  const [savingAddress, setSavingAddress] = useState(false);
   const [productRequests, setProductRequests] = useState<
     PublicProductRequest[]
   >([]);
-  const [addressForm, setAddressForm] = useState({
-    label: "Home",
-    recipientName: "",
-    phone: "",
-    addressLine1: "",
-    addressLine2: "",
-    city: "",
-    province: "",
-    postalCode: "",
-    country: "South Africa",
-  });
-  const [orderSuccess, setOrderSuccess] = useState<{
-    orderNumber: string;
-    productName: string;
-    quantity: number;
-    total: string;
-    location: string;
-    status: string;
-  } | null>(null);
   const [orders, setOrders] = useState<
     Array<{
       id: string;
@@ -569,35 +549,31 @@ export default function HomeShell({
 
   const closeAuthPrompt = useCallback(() => setAuthPromptAction(null), []);
 
-  async function handleStartOrder() {
+  // Buy now = the cart route with a one-item head start: add the line, then
+  // hand off to the split checkout (C1), whose delivery step picks the
+  // address and whose payment step shows the total. The product screen never
+  // collects delivery details itself.
+  async function handleBuyNow() {
     if (!selectedProduct || ordering) return;
 
     if (!currentUser) {
-      promptSignIn("place an order");
-      return;
-    }
-
-    if (!selectedAddressId) {
-      setAddressError("Please add or select a delivery address before ordering.");
+      promptSignIn("order this product");
       return;
     }
 
     setOrdering(true);
     setOrderError("");
-    setOrderSuccess(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/orders`, {
+      const response = await fetch(`${API_BASE_URL}/api/cart/items`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...authHeaders(),
         },
         body: JSON.stringify({
-          deliveryAddressId: selectedAddressId,
           productId: selectedProduct.id,
           quantity: orderQuantity,
-          notes: "Development order",
         }),
       });
 
@@ -607,28 +583,20 @@ export default function HomeShell({
         throw new Error(
           Array.isArray(data?.message)
             ? data.message.join(", ")
-            : data?.message || "Unable to place order",
+            : data?.message || "Unable to add to cart",
         );
       }
 
-      setOrderSuccess({
-        orderNumber: data.orderNumber,
-        productName: selectedProduct.name,
-        quantity: orderQuantity,
-        total: String(data.total),
-        location: data.deliveryAddress?.city
-          ? `${data.deliveryAddress.city}, ${data.deliveryAddress.province}`
-          : selectedProduct.location,
-        status: data.status,
-      });
+      await loadCart();
 
-      await loadOrders();
-      closeProduct();
+      // F1: cart entry always starts a cart checkout, never a quote.
+      clearCheckoutQuote();
+      router.push("/checkout/delivery");
     } catch (error) {
       setOrderError(
         error instanceof Error
           ? error.message
-          : "Unable to place order. Please try again.",
+          : "Unable to add to cart. Please try again.",
       );
     } finally {
       setOrdering(false);
@@ -789,9 +757,6 @@ export default function HomeShell({
 
     async function loadAddresses() {
       try {
-        setAddressesLoading(true);
-        setAddressError("");
-
         const response = await fetch(`${API_BASE_URL}/api/addresses`, {
           cache: "no-store",
           headers: authHeaders(),
@@ -820,18 +785,10 @@ export default function HomeShell({
 
           setSelectedAddressId(defaultAddress?.id ?? "");
         }
-      } catch (error) {
-        if (!cancelled) {
-          setAddressError(
-            error instanceof Error
-              ? error.message
-              : "Unable to load delivery addresses.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setAddressesLoading(false);
-        }
+      } catch {
+        // Nothing to surface here: this feed only drives the header chip,
+        // which degrades to "Add address". Address errors are shown where
+        // addresses are actually collected (/addresses, /checkout/delivery).
       }
     }
 
@@ -1112,7 +1069,12 @@ export default function HomeShell({
   }, [currentUser]);
 
   useEffect(() => {
-    void loadOrders();
+    // loadOrders writes state, so it must not start synchronously inside the
+    // effect body (react-hooks/set-state-in-effect) — hand it to a timer,
+    // which also lets the effect commit first.
+    const start = window.setTimeout(() => void loadOrders(), 0);
+
+    return () => window.clearTimeout(start);
   }, [loadOrders]);
 
   const loadCart = useCallback(async () => {
@@ -1434,8 +1396,6 @@ export default function HomeShell({
   function showProduct(product: Product) {
     setOrderQuantity(1);
     setOrderError("");
-    setAddressError("");
-    setShowAddressForm(false);
     resetReviewState();
     setSelectedProduct(product);
     window.scrollTo({ top: 0 });
@@ -2038,302 +1998,8 @@ export default function HomeShell({
             </div>
           </div>
 
-          {/* Purchase panel — address, quantity, order/cart actions */}
-          <div className="mt-3 rounded-xl border border-[#dce2d9] bg-[#f7f8f4] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[9px] font-black uppercase tracking-[0.16em] text-[#7b867d]">
-                  Delivery address
-                </div>
-                <div className="mt-1 text-xs text-[#69756c]">
-                  Orders are delivered to the address selected below.
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowAddressForm((visible) => !visible)}
-                disabled={ordering}
-                className="shrink-0 rounded-lg border border-[#17633a] px-3 py-2 text-[10px] font-black text-[#17633a] hover:bg-[#eaf2e8] disabled:opacity-50"
-              >
-                {showAddressForm ? "Cancel" : "Add address"}
-              </button>
-            </div>
-
-            {addressesLoading ? (
-              <div className="mt-3 rounded-lg bg-white px-3 py-3 text-xs font-semibold text-[#69756c]">
-                Loading your saved addresses...
-              </div>
-            ) : addresses.length > 0 ? (
-              <div className="mt-3">
-                <select
-                  value={selectedAddressId}
-                  onChange={(event) => {
-                    setSelectedAddressId(event.target.value);
-                    setAddressError("");
-                  }}
-                  disabled={ordering}
-                  className="w-full rounded-xl border border-[#cfd8ce] bg-white px-3 py-3 text-sm font-semibold text-[#27382b] outline-none focus:border-[#17633a]"
-                >
-                  {addresses.map((address) => (
-                    <option key={address.id} value={address.id}>
-                      {address.label} — {address.addressLine1}, {address.city}
-                      {address.isDefault ? " (Default)" : ""}
-                    </option>
-                  ))}
-                </select>
-
-                {(() => {
-                  const selectedAddress = addresses.find(
-                    (address) => address.id === selectedAddressId,
-                  );
-
-                  if (!selectedAddress) return null;
-
-                  return (
-                    <div className="mt-3 rounded-lg bg-white px-3 py-3 text-xs leading-5 text-[#69756c]">
-                      <div className="font-black text-[#27382b]">
-                        {selectedAddress.recipientName}
-                      </div>
-                      <div>{selectedAddress.addressLine1}</div>
-                      {selectedAddress.addressLine2 && (
-                        <div>{selectedAddress.addressLine2}</div>
-                      )}
-                      <div>
-                        {selectedAddress.city}
-                        {selectedAddress.province
-                          ? `, ${selectedAddress.province}`
-                          : ""}
-                        {selectedAddress.postalCode
-                          ? ` ${selectedAddress.postalCode}`
-                          : ""}
-                      </div>
-                      <div>{selectedAddress.country}</div>
-                      <div className="mt-1.5">
-                        <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${
-                            selectedAddress.lat != null &&
-                            selectedAddress.lng != null
-                              ? "bg-[#e5f1e4] text-[#17633a]"
-                              : "bg-[#eee8c9] text-[#8a6d12]"
-                          }`}
-                        >
-                          {selectedAddress.lat != null &&
-                          selectedAddress.lng != null
-                            ? "Location confirmed"
-                            : "Needs location confirmation"}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            ) : (
-              <div className="mt-3 rounded-lg border border-dashed border-[#cbd5ca] bg-white px-4 py-4 text-xs text-[#69756c]">
-                No delivery address saved yet. Add one below before placing your
-                order.
-              </div>
-            )}
-
-            {showAddressForm && (
-              <form
-                className="mt-4 grid gap-3 border-t border-[#dce2d9] pt-4"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-
-                  if (savingAddress) return;
-
-                  try {
-                    setSavingAddress(true);
-                    setAddressError("");
-
-                    const response = await fetch(`${API_BASE_URL}/api/addresses`, {
-                      method: "POST",
-                      headers: {
-                        "Content-Type": "application/json",
-                        ...authHeaders(),
-                      },
-                      body: JSON.stringify(addressForm),
-                    });
-
-                    const data = await response.json();
-
-                    if (!response.ok) {
-                      throw new Error(
-                        Array.isArray(data?.message)
-                          ? data.message.join(", ")
-                          : data?.message || "Unable to save address.",
-                      );
-                    }
-
-                    const newAddress = data as Address;
-
-                    setAddresses((current) => [
-                      newAddress,
-                      ...current.map((address) => ({
-                        ...address,
-                        isDefault: newAddress.isDefault
-                          ? false
-                          : address.isDefault,
-                      })),
-                    ]);
-                    setSelectedAddressId(newAddress.id);
-                    setShowAddressForm(false);
-                    setAddressForm({
-                      label: "Home",
-                      recipientName: "",
-                      phone: "",
-                      addressLine1: "",
-                      addressLine2: "",
-                      city: "",
-                      province: "",
-                      postalCode: "",
-                      country: "South Africa",
-                    });
-                  } catch (error) {
-                    setAddressError(
-                      error instanceof Error
-                        ? error.message
-                        : "Unable to save address.",
-                    );
-                  } finally {
-                    setSavingAddress(false);
-                  }
-                }}
-              >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    required
-                    value={addressForm.label}
-                    onChange={(event) =>
-                      setAddressForm((form) => ({
-                        ...form,
-                        label: event.target.value,
-                      }))
-                    }
-                    placeholder="Label e.g. Home"
-                    className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                  />
-                  <input
-                    required
-                    value={addressForm.recipientName}
-                    onChange={(event) =>
-                      setAddressForm((form) => ({
-                        ...form,
-                        recipientName: event.target.value,
-                      }))
-                    }
-                    placeholder="Recipient name"
-                    className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                  />
-                </div>
-
-                <input
-                  value={addressForm.phone}
-                  onChange={(event) =>
-                    setAddressForm((form) => ({
-                      ...form,
-                      phone: event.target.value,
-                    }))
-                  }
-                  placeholder="Phone"
-                  className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                />
-
-                <input
-                  required
-                  value={addressForm.addressLine1}
-                  onChange={(event) =>
-                    setAddressForm((form) => ({
-                      ...form,
-                      addressLine1: event.target.value,
-                    }))
-                  }
-                  placeholder="Address line 1"
-                  className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                />
-
-                <input
-                  value={addressForm.addressLine2}
-                  onChange={(event) =>
-                    setAddressForm((form) => ({
-                      ...form,
-                      addressLine2: event.target.value,
-                    }))
-                  }
-                  placeholder="Address line 2 (optional)"
-                  className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                />
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    required
-                    value={addressForm.city}
-                    onChange={(event) =>
-                      setAddressForm((form) => ({
-                        ...form,
-                        city: event.target.value,
-                      }))
-                    }
-                    placeholder="City"
-                    className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                  />
-                  <input
-                    value={addressForm.province}
-                    onChange={(event) =>
-                      setAddressForm((form) => ({
-                        ...form,
-                        province: event.target.value,
-                      }))
-                    }
-                    placeholder="Province"
-                    className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                  />
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    value={addressForm.postalCode}
-                    onChange={(event) =>
-                      setAddressForm((form) => ({
-                        ...form,
-                        postalCode: event.target.value,
-                      }))
-                    }
-                    placeholder="Postal code"
-                    className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                  />
-                  <input
-                    required
-                    value={addressForm.country}
-                    onChange={(event) =>
-                      setAddressForm((form) => ({
-                        ...form,
-                        country: event.target.value,
-                      }))
-                    }
-                    placeholder="Country"
-                    className="rounded-lg border border-[#cfd8ce] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#17633a]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={savingAddress}
-                  className="rounded-lg bg-[#17633a] px-4 py-2.5 text-xs font-black text-white hover:bg-[#0f4d2b] disabled:opacity-60"
-                >
-                  {savingAddress ? "Saving address..." : "Save delivery address"}
-                </button>
-              </form>
-            )}
-
-            {addressError && (
-              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-                {addressError}
-              </div>
-            )}
-          </div>
-
+          {/* Purchase panel — quantity + cart/buy-now actions only. Address
+              selection lives on the checkout delivery step, not here. */}
           <div className="mt-3 rounded-xl border border-[#dce2d9] bg-[#f7f8f4] p-4">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -2410,11 +2076,11 @@ export default function HomeShell({
 
                 <button
                   type="button"
-                  onClick={handleStartOrder}
+                  onClick={handleBuyNow}
                   disabled={ordering || addingToCart || outOfStock}
                   className="flex-1 rounded-xl bg-[#17633a] px-5 py-3 text-xs font-black text-white hover:bg-[#0f4d2b] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {ordering ? "Placing order..." : "Start order"}
+                  {ordering ? "Taking you to checkout..." : "Buy now"}
                 </button>
               </div>
             </div>
@@ -3640,40 +3306,6 @@ export default function HomeShell({
             router.push("/checkout/delivery");
           }}
         />
-
-        {orderSuccess && (
-          <div className="fixed bottom-24 left-4 right-4 z-[60] rounded-2xl border border-[#cfe0cf] bg-white p-4 shadow-2xl sm:bottom-6 sm:left-auto sm:right-6 sm:max-w-sm sm:p-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e5f1e4] text-[#17633a]">
-                <CheckIcon className="h-4 w-4" strokeWidth={3} />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-black text-[#243229]">
-                  Order placed
-                </div>
-                <div className="mt-1 text-xs leading-5 text-[#69756c]">
-                  {orderSuccess.productName} • {orderSuccess.quantity} units
-                </div>
-                <div className="mt-2 text-xs font-black text-[#17633a]">
-                  {orderSuccess.orderNumber}
-                </div>
-                <div className="mt-1 text-xs text-[#69756c]">
-                  Total: R{orderSuccess.total} • {orderSuccess.status}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setOrderSuccess(null)}
-                className="shrink-0 rounded-full p-1 text-lg font-bold leading-none text-[#7b867d] transition hover:bg-[#f4f6f1] hover:text-[#344238]"
-                aria-label="Dismiss order confirmation"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-        )}
 
       </section>
 

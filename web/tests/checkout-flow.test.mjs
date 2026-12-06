@@ -102,3 +102,30 @@ test("draft keys live in one module and both entry points start at delivery", ()
   // the shell's cart drawer drops the buyer on the delivery step
   assert.match(shell, /router\.push\("\/checkout\/delivery"\)/);
 });
+
+test("the product screen hands ordering to the checkout split", () => {
+  // Address selection is the delivery step's job (C1). The product page
+  // must not collect delivery details of its own — the inline "Delivery
+  // address" panel that fed the old one-tap Start order button is gone.
+  assert.ok(
+    !/Delivery address/.test(shell),
+    "the product screen must not collect addresses",
+  );
+  assert.ok(
+    !/handleStartOrder/.test(shell),
+    "the one-tap POST /api/orders path must be gone",
+  );
+  assert.ok(!/deliveryAddressId:/.test(shell));
+  assert.ok(!/"Start order"/.test(shell));
+
+  // Buy now = add the line to the cart, then hand off to the delivery step,
+  // clearing any lingering quote draft so checkout runs in cart mode.
+  assert.match(shell, /async function handleBuyNow/);
+  assert.match(
+    shell,
+    /clearCheckoutQuote\(\);\s*router\.push\("\/checkout\/delivery"\)/,
+  );
+
+  // A guest is sent to sign in instead of being shown a form that 401s.
+  assert.match(shell, /promptSignIn\("order this product"\)/);
+});

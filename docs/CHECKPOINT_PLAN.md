@@ -350,7 +350,9 @@ lifecycle/transitions/disputes/notifications work per order untouched.
 Web: header **Cart** button with count badge (BUYER) + right-side **drawer**
 (per-supplier groups, qty steppers, remove, clear, subtotal, "N orders will
 be placed — one per supplier"), **Add to cart** in the product modal beside
-"Start order" (on success closes the modal and opens the drawer), new
+"Start order" (on success closes the modal and opens the drawer — superseded
+by C2, 2026-12-06: the product screen's Start order became **Buy now** →
+`/checkout/delivery`), new
 **`/checkout`** page (address picker + manage link, per-supplier order
 cards, optional delivery notes, summary sidebar "Place N orders", success
 screen with order numbers), buyer `#orders` list renders each `orderGroupId`

@@ -51,6 +51,8 @@ record actuals in §3).
 | F1 | Quote → checkout (agreed price → payment screen) | 2026-11-19 | done (b7730af, 2026-11-19) |
 | F2 | Order-scoped messaging (buyer/supplier/transporter) | 2026-11-19 | done (3729916, 2026-11-19) |
 | F3 | Payment-after-acceptance timing (optional) | 2026-11-24 | done (4bea579, 2026-11-24) |
+| C2 | Product screen buy-now → checkout delivery | 2026-12-06 | done (10d9f0e, 2026-12-06) |
+| F2b | Buyer My Orders unread badges (F2 follow-up) | 2026-12-08 | done (bda8001, 2026-12-08) |
 
 Update the Status column (`pending` → `in progress` → `done (commit, date)`) as
 work proceeds; a phase that stalls goes back to `pending` with a note in §3.
@@ -533,6 +535,7 @@ violations**; every console 401 accounted for as the HP5 refresh chain
 - Product-detail quick-order flow (`handleStartOrder` in home-shell) still
   posts straight to `/api/orders` with its own address prompt — out of C1
   scope (separate surface from the cart→delivery→checkout split).
+  **Closed by C2 (2026-12-06)**: routed through the split, panel removed.
 - Deep-link fallback: `/checkout` with no draft picks the default address
   (recorded in the load effect) instead of emptying the summary.
 - **Smoke Q2 race fix** (pre-existing HP5 flake, exposed by a fast run):
@@ -567,8 +570,8 @@ includeSubDomains`, 0 report-only).
 - Screenshot capture blocked ("needs a visible desktop window") — same
   quirk as HP5/HP6; journey evidenced via DOM/console assertions.
 - Render/deployed-stack walkthrough still owed (carried from HP2–HP4).
-- Consider routing the product-detail quick-order flow through the split
-  (its own future phase if wanted).
+- ~~Consider routing the product-detail quick-order flow through the split~~
+  — **done as C2 (2026-12-06)**.
 
 ### F1 — Quote → checkout (agreed price → payment screen)
 **Status**: done (b7730af, 2026-11-19)
@@ -638,7 +641,8 @@ terminal **Ordered** chip (no Proceed CTA); supplier *My responses* shows
   from HP5/HP6; journey evidenced via DOM/console/network assertions.
 - Render/deployed-stack walkthrough still owed (carried from HP2–HP4).
 - Nonce CSP + `img-src` tightening carried from HP6; product-detail
-  quick-order flow still outside the cart/quote checkout split (C1 note).
+  quick-order flow still outside the cart/quote checkout split (C1 note) —
+  **closed by C2 (2026-12-06)**.
 
 ### F2 — Order-scoped messaging (buyer/supplier/transporter)
 **Status**: done (3729916, 2026-11-19)
@@ -772,7 +776,114 @@ applies.
 awaiting session hydration before the first fetch (pre-existing, untouched
 by F3); buyer `/requests` response-count badge always 0 (pre-existing);
 Render/deployed-stack walkthrough still owed (HP2–HP4); nonce CSP +
-`img-src` tightening; product-detail quick-order flow out of scope.
+`img-src` tightening (product-detail quick-order flow closed out by C2).
+
+---
+
+### C2 — Product screen buy-now → checkout delivery
+**Status**: done (10d9f0e, 2026-12-06)
+**Shipped**:
+- `web/components/marketplace/home-shell.tsx`: the product screen loses its
+  ~295-line **"Delivery address"** panel — address list, inline add form and the
+  `addressesLoading` / `addressError` / `showAddressForm` / `savingAddress` /
+  `addressForm` / `orderSuccess` state with it. Address selection is the delivery
+  step's job (C1), not the product page's.
+- `handleStartOrder` (one-tap `POST /api/orders`) → **`handleBuyNow`**: sign-in
+  guard → `POST /api/cart/items` → `loadCart()` → `clearCheckoutQuote()` →
+  `router.push("/checkout/delivery")`. CTA reads "Buy now" / "Taking you to
+  checkout...".
+- Guests get `promptSignIn("order this product")` instead of an address form
+  whose submit would 401.
+- Header **"Deliver to"** chip kept — a site-wide `Link href="/addresses"`, not
+  address collection on the product page.
+- `web/tests/checkout-flow.test.mjs`: **+2** source-contract tests — the
+  checkout hand-off (no `Delivery address`, no `handleStartOrder`, no
+  `deliveryAddressId:`, no `"Start order"`; plus `handleBuyNow`,
+  `clearCheckoutQuote(); router.push("/checkout/delivery")`,
+  `promptSignIn("order this product")`) and the sign-in-sheet hoist.
+**Deviations from plan**: the routing decision is the user's explicit
+"Buy now → checkout" call (no silent default address). Three findings worth
+recording:
+- **`POST /api/orders` stays.** The endpoint and its smoke coverage
+  (`scripts/runtime-smoke.sh`, section I5) are untouched — only the web UI
+  stopped calling it.
+- **Bug found & fixed during live verification** (`10d9f0e`): `SignInSheet` was
+  rendered only in the main return, *after* the product screen's early return,
+  so it never mounted on that view — `promptSignIn()` set state that nothing
+  drew and guest **Buy now dead-ended with no feedback**. The reviews "Sign in"
+  button shared the same dead path. Fixed by hoisting the element above the
+  early return and mounting it from both returns (one construction, two mounts).
+- **Latent lint error exposed** by the panel removal: once the component shrank
+  past the analysis bailout, `void loadOrders()` surfaced a
+  `react-hooks/set-state-in-effect` error. Deferred out of the effect body with
+  `window.setTimeout(..., 0)` + cleanup. (A derived `ordersLoaded` refactor was
+  built and **reverted** — it silently changed refresh behaviour.)
+**Gates**: api build ✓ · api lint ✓ (4 pre-existing mail warnings) · api test
+**551** (unchanged — web-only change) · web build ✓ · web lint ✓ (0 errors, 17
+baseline warnings) · web test **138** (+1) · smoke ✅ **full run green**
+(2026-12-08 — every section, after the readiness budget was raised to 240s).
+**Live journey**:
+- *Deployed (Render, guest)*: `/products/:id` renders **no** "Delivery address"
+  section and no "Start order"; **Buy now** present; **0 console errors**
+  (product/reviews/facets GETs all 200). **Buy now** → sign-in sheet
+  **"Sign in to order this product"** (scroll-lock on, no POST — correct for a
+  guest); reviews **Sign in** → "Sign in to rate this product" (was dead).
+- *Local dev stack (buyer `buyer@bonagri.co.za`)*: product screen clean as
+  above; **Buy now** → `POST /api/cart/items` **201** → `GET /api/cart` **200**
+  → **`/checkout/delivery`** showing `1 CART | 2 DELIVERY | 3 PAYMENT`,
+  "Where should we drop it off?", **3 address radios**, *Manage addresses*;
+  **0 console errors**. Over-stock attempt → **400** with the API message
+  **"Only 2 head available"** surfaced inline and no navigation (correct).
+**Residue / follow-ups**:
+- Cold-load **401**s on `/api/auth/me` + `/api/cart` on a fresh page load —
+  pre-existing HP5 session-hydration race (the token lives in a module variable,
+  so each load must re-mint via `/api/auth/refresh`); **self-healing** (later
+  calls 200 with data), not introduced by C2. Clicking Buy now before hydration
+  completes correctly takes the sign-in branch.
+- React **duplicate-key warnings** on the delivery address list (pre-existing,
+  warning-level, untouched by C2).
+- Buyer `/requests` badge always 0; nonce CSP + `img-src` tightening;
+  HP2–HP4 deployed-stack walkthrough still owed.
+
+### F2b — Buyer My Orders unread badges (F2 follow-up)
+**Status**: done (bda8001, 2026-12-08)
+**Shipped**:
+- `web/components/marketplace/home-shell.tsx`: every My Orders card gains the
+  collapsed `OrderThread` under a dashed divider (the same placement the
+  supplier order cards already use), fed by `unreadMessages[order.id] ?? 0` —
+  a buyer can now see there is a reply without opening the order detail.
+- `web/components/messages/use-message-unreads.ts`: the bulk badge hook takes
+  an `enabled` flag (default `true`, so the supplier/transport callers are
+  unchanged); the buyer shell passes `Boolean(currentUser)` so a signed-out
+  marketplace never polls `/api/messages/unread` into a 401 every 30s.
+- `web/tests/order-messaging.test.mjs`: **+2** contract tests — buyer cards
+  wire the badge feed and gate it on a signed-in session; the disabled path
+  keeps every existing caller enabled.
+**Deviations from plan**: none — F2 shipped the API plus the supplier and
+transporter surfaces; this closes the buyer discoverability gap (previously
+the only unread badge a buyer could see was inside the order detail itself).
+**Gates**: api build ✓ · api lint ✓ (4 pre-existing mail warnings) · api test
+**551** (unchanged — web-only change) · web build ✓ · web lint ✓ (0 errors, 17
+baseline warnings) · web test **140** (+2) · smoke ✅ full run green
+(2026-12-08, incl. section Z messaging).
+**Live journey** (local stack, buyer `buyer@bonagri.co.za`):
+- My Orders card for `BON-20261124-197195` showed **`Messages 1`**; clicking it
+  opened the thread inline — supplier message ("BonAgri Farm …") with
+  timestamp and composer; **0 console errors**.
+- The open thread posted `POST …/messages/read` and the badge cleared on the
+  next 30s feed tick once the cursor was genuinely ahead; **0 console errors**
+  throughout.
+- **Guest gate**: signed out → `/orders` bounced to the sign-in guard; the
+  guest marketplace home (shell mounted, no session) made **0**
+  `/api/messages/unread` requests across a full 35s tick window — the
+  `enabled` flag holds; **0 console errors**.
+**Residue / follow-ups**:
+- Still open from the F2 review: no pre-order (product) chat; no aggregated
+  buyer "messages" inbox (badges are per-order-card only); dispute screens
+  don't embed the thread; admin stays read-only; polling-only MVP.
+- Dev-seeding trap: a psql-inserted message written with a SAST local
+  timestamp sat ~2h "ahead" of the API's UTC writes and read as permanently
+  unread (badge never cleared) — data-only, not a product bug.
 
 ---
 
@@ -780,6 +891,17 @@ Render/deployed-stack walkthrough still owed (HP2–HP4); nonce CSP +
 
 Cross-phase observations (baseline drift, decisions confirmed mid-flight,
 environment issues). Newest first.
+
+- 2026-12-08 — C2 smoke resolved + F2b done (`bda8001`); baselines api
+  **551** (unchanged), web **138 → 140** (+2 order-messaging contract tests).
+  Full runtime smoke passed **end-to-end** on the first attempt after the API
+  readiness budget was raised **120s → 240s** — a cold `nest --watch` compile
+  exceeded 120s under machine load ~400, the third documented instance of this
+  false "API did not become ready" (script comment updated to match the
+  60→120 precedent). Two earlier full `npm test` runs failed on *different*
+  suites under the same load (550/551 each) and passed 551/551 on a clean
+  rerun with every suite green in isolation — same CPU-starvation lesson F3
+  recorded; the API was untouched by both C2 and F2b.
 
 - 2026-11-24 — F3 done (`4bea579`); baselines api 549 → **551** (+2
   recordPayment gate), web 135 → **136** (+1 checkout-payment F3). Smoke

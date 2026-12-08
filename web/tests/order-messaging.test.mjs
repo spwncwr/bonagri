@@ -6,48 +6,138 @@ import { fileURLToPath } from "node:url";
 const read = (relative) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 
-const thread = read("../components/messages/order-thread.tsx");
+const chat = read("../components/messages/chat-screen.tsx");
+const chatLink = read("../components/messages/chat-link.tsx");
+const chatPage = read("../app/orders/[id]/chat/page.tsx");
 const unreads = read("../components/messages/use-message-unreads.ts");
 const buyerDetail = read("../app/orders/[id]/page.tsx");
 const buyerList = read("../components/marketplace/home-shell.tsx");
 const supplierOrders = read("../app/supplier/orders/page.tsx");
 const transport = read("../app/transport/page.tsx");
 
-// F2 (plan §6): one polling-only, text-only thread per order — buyer with
-// the supplier and the assigned transporter, admin read-only, unread badge
-// fed in bulk. WebSocket, media and read receipts are explicitly out.
+// F2 (plan §6): one polling-only, text-only conversation per order — buyer
+// with the supplier and the assigned transporter, admin read-only, unread
+// badge fed in bulk. F2c opens it from a dedicated chat screen instead of
+// the old inline panel. WebSocket, media and read receipts are explicitly
+// out.
 
-test("the thread polls on a timer and speaks only the three F2 routes", () => {
-  assert.match(thread, /const POLL_MS = 4000/);
+test("the chat screen polls on a timer and speaks only the three F2 routes", () => {
+  assert.match(chat, /const POLL_MS = 4000/);
   // no realtime transport code — polling is the whole delivery mechanism
-  assert.doesNotMatch(thread, /new WebSocket|new EventSource|socket\.io/);
+  assert.doesNotMatch(chat, /new WebSocket|new EventSource|socket\.io/);
   // text-only: one bounded plain-text body, no attachments
-  assert.match(thread, /type="text"/);
-  assert.match(thread, /maxLength=\{2000\}/);
-  assert.doesNotMatch(thread, /type="file"|FormData/);
+  assert.match(chat, /type="text"/);
+  assert.match(chat, /maxLength=\{2000\}/);
+  assert.doesNotMatch(chat, /type="file"|FormData/);
   // the exact API surface
-  assert.match(thread, /\/api\/orders\/\$\{orderId\}\/messages\b/);
-  assert.match(thread, /\/api\/orders\/\$\{orderId\}\/messages\/read/);
+  assert.match(chat, /\/api\/orders\/\$\{orderId\}\/messages\b/);
+  assert.match(chat, /\/api\/orders\/\$\{orderId\}\/messages\/read/);
   // an open thread clears its own unread cursor
-  assert.match(thread, /next\.unreadCount > 0/);
-  assert.match(thread, /method: "POST"/);
+  assert.match(chat, /next\.unreadCount > 0/);
+  assert.match(chat, /method: "POST"/);
   // the poll interval is torn down on close/unmount
-  assert.match(thread, /return \(\) => clearInterval\(timer\)/);
+  assert.match(chat, /return \(\) => clearInterval\(timer\)/);
+});
+
+test("the chat screen is a full-screen room with a back arrow and dates", () => {
+  // full-viewport shell: header, scrolling list, fixed composer
+  assert.match(chat, /flex h-dvh flex-col/);
+  // back goes to the list it came from, with a role-aware cold-start fallback
+  assert.match(chat, /router\.back\(\)/);
+  assert.match(chat, /ROLE_HOME/);
+  // date separators + counterparty avatars are what make it a chat room
+  assert.match(chat, /dayLabel\(/);
+  assert.match(chat, /initials\(/);
 });
 
 test("send waits for a non-empty trimmed body and reports failures inline", () => {
-  assert.match(thread, /const body = draft\.trim\(\)/);
-  assert.match(thread, /if \(!body \|\| sending\) return/);
-  assert.match(thread, /disabled=\{sending \|\| draft\.trim\(\).length === 0\}/);
+  assert.match(chat, /const body = draft\.trim\(\)/);
+  assert.match(chat, /if \(!body \|\| sending\) return/);
+  assert.match(chat, /disabled=\{sending \|\| draft\.trim\(\)\.length === 0\}/);
   // 403 = admin tried to post to a read-only thread
-  assert.match(thread, /response\.status === 403/);
-  assert.match(thread, /Admins have read-only access/);
+  assert.match(chat, /response\.status === 403/);
+  assert.match(chat, /Admins have read-only access/);
 });
 
 test("admin sees a read-only notice instead of the composer", () => {
-  assert.match(thread, /thread\?\.readOnly \?/);
-  assert.match(thread, /Admin view/);
-  assert.match(thread, /you can read this conversation, but not post to it/);
+  assert.match(chat, /thread\?\.readOnly \?/);
+  assert.match(chat, /Admin view/);
+  assert.match(chat, /you can read this conversation, but not post to it/);
+});
+
+test("the chat route is a guarded client page", () => {
+  // /orders/[id]/chat — session-checked, then the room itself
+  assert.match(chatPage, /import AuthGuard/);
+  assert.match(chatPage, /useParams<\{ id: string \}>/);
+  assert.match(chatPage, /<ChatScreen orderId=\{params\.id\} \/>/);
+});
+
+test("every order surface opens the dedicated chat screen via one link", () => {
+  // the shared entry point: exact route + the unread badge
+  assert.match(chatLink, /href=\{`\/orders\/\$\{orderId\}\/chat`\}/);
+  assert.match(chatLink, />\s*Messages/);
+  assert.match(chatLink, /unread > 0/);
+  assert.match(chatLink, /bg-\[#17633a\] px-2 py-0\.5/);
+  // no surface keeps the old inline panel around
+  for (const surface of [buyerDetail, buyerList, supplierOrders, transport]) {
+    assert.doesNotMatch(surface, /OrderThread/);
+  }
+});
+
+test("the buyer order detail links to the chat from its Messages section", () => {
+  assert.match(buyerDetail, /import \{ ChatLink \}/);
+  // it sits in its own Messages section, not bolted onto another card
+  assert.match(
+    buyerDetail,
+    /Messages[\s\S]{0,300}<ChatLink orderId=\{order\.id\} \/>/,
+  );
+});
+
+test("the supplier order cards link to the chat with the bulk unread badge", () => {
+  assert.match(supplierOrders, /import \{ ChatLink \}/);
+  assert.match(supplierOrders, /import \{ useMessageUnreads \}/);
+  assert.match(supplierOrders, /const unreadMessages = useMessageUnreads\(\)/);
+  assert.match(
+    supplierOrders,
+    /<ChatLink\s*\n?\s*orderId=\{order\.id\}\s*\n?\s*unread=\{unreadMessages\[order\.id\] \?\? 0\}/,
+  );
+});
+
+test("the transporter detail sheet links to the chat with the same badge feed", () => {
+  assert.match(transport, /import \{ ChatLink \}/);
+  assert.match(transport, /import \{ useMessageUnreads \}/);
+  assert.match(transport, /const unreadMessages = useMessageUnreads\(\)/);
+  // DetailSheet takes the count for the open delivery
+  assert.match(transport, /unread\?: number/);
+  assert.match(
+    transport,
+    /unread=\{unreadMessages\[selectedDelivery\.orderId\] \?\? 0\}/,
+  );
+  assert.match(
+    transport,
+    /<ChatLink\s*\n?\s*orderId=\{delivery\.orderId\}\s*\n?\s*unread=\{unread\}/,
+  );
+  // the dark sheet scrolls so the chat link stays reachable
+  assert.match(transport, /max-h-\[92vh\][^"]*overflow-y-auto/);
+});
+
+test("the buyer My Orders cards link to the chat with the bulk unread badge", () => {
+  assert.match(buyerList, /import \{ ChatLink \}/);
+  assert.match(buyerList, /import \{ useMessageUnreads \}/);
+  // guests never poll: the feed is gated on a signed-in session
+  assert.match(
+    buyerList,
+    /const unreadMessages = useMessageUnreads\(Boolean\(currentUser\)\)/,
+  );
+  assert.match(
+    buyerList,
+    /<ChatLink\s*\n?\s*orderId=\{order\.id\}\s*\n?\s*unread=\{unreadMessages\[order\.id\] \?\? 0\}/,
+  );
+  // it sits inside each order card, after the actions row
+  assert.match(
+    buyerList,
+    /F2c: the chat link — the buyer with the[\s\S]{0,600}<ChatLink/,
+  );
 });
 
 test("the bulk badge feed is one request for every visible card", () => {
@@ -67,61 +157,4 @@ test("the badge feed can be disabled so guests never poll it", () => {
   // every existing caller still runs with the default (enabled) behaviour
   assert.match(supplierOrders, /useMessageUnreads\(\)/);
   assert.match(transport, /useMessageUnreads\(\)/);
-});
-
-test("the buyer order detail carries an always-available thread", () => {
-  assert.match(buyerDetail, /import \{ OrderThread \}/);
-  assert.match(buyerDetail, /<OrderThread orderId=\{order\.id\} defaultOpen \/>/);
-  // it sits in its own Messages section, not bolted onto another card
-  assert.match(
-    buyerDetail,
-    /Messages[\s\S]{0,200}<OrderThread orderId=\{order\.id\} defaultOpen/,
-  );
-});
-
-test("the supplier order cards thread with the bulk unread badge", () => {
-  assert.match(supplierOrders, /import \{ OrderThread \}/);
-  assert.match(supplierOrders, /import \{ useMessageUnreads \}/);
-  assert.match(supplierOrders, /const unreadMessages = useMessageUnreads\(\)/);
-  assert.match(
-    supplierOrders,
-    /<OrderThread\s*\n?\s*orderId=\{order\.id\}\s*\n?\s*unread=\{unreadMessages\[order\.id\] \?\? 0\}/,
-  );
-});
-
-test("the transporter detail sheet threads with the same badge feed", () => {
-  assert.match(transport, /import \{ OrderThread \}/);
-  assert.match(transport, /import \{ useMessageUnreads \}/);
-  assert.match(transport, /const unreadMessages = useMessageUnreads\(\)/);
-  // DetailSheet takes the count for the open delivery
-  assert.match(transport, /unread\?: number/);
-  assert.match(
-    transport,
-    /unread=\{unreadMessages\[selectedDelivery\.orderId\] \?\? 0\}/,
-  );
-  assert.match(
-    transport,
-    /<OrderThread\s*\n?\s*orderId=\{delivery\.orderId\}\s*\n?\s*unread=\{unread\}/,
-  );
-  // the dark sheet scrolls so the open thread stays reachable
-  assert.match(transport, /max-h-\[92vh\][^"]*overflow-y-auto/);
-});
-
-test("the buyer My Orders cards thread with the bulk unread badge", () => {
-  assert.match(buyerList, /import \{ OrderThread \}/);
-  assert.match(buyerList, /import \{ useMessageUnreads \}/);
-  // guests never poll: the feed is gated on a signed-in session
-  assert.match(
-    buyerList,
-    /const unreadMessages = useMessageUnreads\(Boolean\(currentUser\)\)/,
-  );
-  assert.match(
-    buyerList,
-    /<OrderThread\s*\n?\s*orderId=\{order\.id\}\s*\n?\s*unread=\{unreadMessages\[order\.id\] \?\? 0\}/,
-  );
-  // it sits inside each order card, after the actions row
-  assert.match(
-    buyerList,
-    /F2: the order thread — the buyer with the[\s\S]{0,300}<OrderThread/,
-  );
 });

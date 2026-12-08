@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import AuthGuard from "../../components/auth/auth-guard";
 import { AppearanceSection } from "../../components/theme/theme-switch";
 import { BrandIcon } from "../../components/brand/logo";
-import { OrderThread } from "../../components/messages/order-thread";
+import { ChatLink } from "../../components/messages/chat-link";
 import { useMessageUnreads } from "../../components/messages/use-message-unreads";
 import LocationTracking from "../../components/transport/location-tracking";
 import TransporterSettings from "../../components/transport/transporter-settings";
@@ -399,13 +399,11 @@ function DetailSheet({
           </div>
         )}
 
-        {/* F2: conversation on this delivery — buyer, supplier and the
-            assigned driver. Light card so it reads on the dark sheet. */}
+        {/* F2c: conversation on this delivery — buyer, supplier and the
+            assigned driver open the dedicated chat screen. Light card so
+            it reads on the dark sheet. */}
         <div className="mt-4 rounded-2xl bg-white p-3 text-slate-900">
-          <OrderThread
-            orderId={delivery.orderId}
-            unread={unread}
-          />
+          <ChatLink orderId={delivery.orderId} unread={unread} />
         </div>
 
         {/* Action buttons */}

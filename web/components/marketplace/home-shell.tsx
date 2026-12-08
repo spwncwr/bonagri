@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import NotificationsPanel from "../notifications/notifications-panel";
 import SignInSheet from "../auth/sign-in-sheet";
-import { OrderThread } from "../messages/order-thread";
+import { ChatLink } from "../messages/chat-link";
 import { useMessageUnreads } from "../messages/use-message-unreads";
 import { BrandIcon, BrandLogo } from "../brand/logo";
 import GuestWalkthrough from "../onboarding/guest-walkthrough";
@@ -3929,11 +3929,12 @@ export default function HomeShell({
                               </div>
                             </div>
 
-                            {/* F2: the order thread — the buyer with the
+                            {/* F2c: the chat link — the buyer with the
                                 supplier (and the assigned transporter once a
-                                job is claimed); collapsed so the badge shows. */}
+                                job is claimed) opens the dedicated chat
+                                screen; the badge counts unread replies. */}
                             <div className="mt-3.5 border-t border-dashed border-[#e4eae0] pt-3.5">
-                              <OrderThread
+                              <ChatLink
                                 orderId={order.id}
                                 unread={unreadMessages[order.id] ?? 0}
                               />

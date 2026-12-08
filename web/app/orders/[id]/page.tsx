@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthGuard from "../../../components/auth/auth-guard";
 import { BrandLogo } from "../../../components/brand/logo";
-import { OrderThread } from "../../../components/messages/order-thread";
+import { ChatLink } from "../../../components/messages/chat-link";
 import { ArrowLeftIcon, ArrowRightIcon } from "../../../components/mobile/icons";
 import {
   authHeaders,
@@ -1130,14 +1130,18 @@ export default function OrderDetailPage() {
                 </div>
               </section>
 
-              {/* F2: the order thread — buyer with the supplier (and the
-                  assigned transporter once a job is claimed). */}
+              {/* F2c: the order thread — buyer with the supplier (and the
+                  assigned transporter once a job is claimed) now opens in
+                  the dedicated chat screen. */}
               <section className="rounded-2xl border border-[#dce2d9] bg-white p-6 shadow-sm">
                 <h2 className="text-sm font-black uppercase tracking-[0.14em] text-[#7b867d]">
                   Messages
                 </h2>
+                <p className="mt-1 text-sm text-[#69756c]">
+                  Chat with the supplier and the assigned driver.
+                </p>
                 <div className="mt-3">
-                  <OrderThread orderId={order.id} defaultOpen />
+                  <ChatLink orderId={order.id} />
                 </div>
               </section>
             </div>

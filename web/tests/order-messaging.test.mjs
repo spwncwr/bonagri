@@ -69,9 +69,20 @@ test("the restyled room keeps an accessible, icon-driven composer", () => {
   assert.match(icons, /export const ChatIcon = wrap\(/);
   assert.match(icons, /export const SendIcon = wrap\(/);
   assert.doesNotMatch(chat, /<svg/);
-  // WhatsApp-style grouping: one avatar + sender name per run of messages
+  // WhatsApp-style grouping: sender name + pointed corner on a run's first
+  // bubble, continuations aligning without repeating them
   assert.match(chat, /const startsGroup =/);
   assert.match(chat, /!message\.isOwn && startsGroup/);
+});
+
+test("receiver rows are bubbles only — no avatar circles in the stream", () => {
+  // the header keeps its counterpart avatar, but the message stream itself
+  // renders nothing beside the bubbles
+  assert.doesNotMatch(chat, /initials\(message\.senderName\)/);
+  assert.doesNotMatch(chat, /h-8 w-8 shrink-0/);
+  // the sender name label inside the first bubble still identifies who spoke
+  assert.match(chat, /!message\.isOwn && startsGroup/);
+  assert.match(chat, /\{message\.senderName\}/);
 });
 
 test("own bubbles carry the WhatsApp-style delivery and read ticks", () => {

@@ -359,8 +359,9 @@ export function ChatScreen({ orderId }: { orderId: string }) {
               previous === null ||
               dayKey(previous.createdAt) !== dayKey(message.createdAt);
             // Grouping: only the first bubble of a run from the same sender
-            // carries the avatar, the sender name and the pointed corner —
-            // continuations align to the same column without repeating them.
+            // carries the sender name and the pointed corner — continuations
+            // align to the same column without repeating them. No avatars in
+            // the stream: rows are bubbles only.
             const startsGroup =
               previous === null ||
               showDay ||
@@ -388,19 +389,6 @@ export function ChatScreen({ orderId }: { orderId: string }) {
                     message.isOwn ? "justify-end" : "justify-start"
                   }`}
                 >
-                  {!message.isOwn ? (
-                    <div
-                      aria-hidden="true"
-                      className="mt-1 h-8 w-8 shrink-0"
-                    >
-                      {startsGroup ? (
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e7efe8] text-[11px] font-bold text-[#17633a]">
-                          {initials(message.senderName)}
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-
                   <div
                     className={`max-w-[80%] px-3.5 py-2 text-sm ${
                       message.isOwn

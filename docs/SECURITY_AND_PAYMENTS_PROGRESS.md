@@ -55,6 +55,7 @@ record actuals in §3).
 | F2b | Buyer My Orders unread badges (F2 follow-up) | 2026-12-08 | done (bda8001, 2026-12-08) |
 | F2c | Dedicated order chat screen (F2 follow-up) | 2026-12-08 | done (0d42593, 2026-12-08) |
 | F2d | Chat room restyle + delivery/read ticks (F2 follow-up) | 2026-12-08 | done (978ba2d, 2026-12-08) |
+| F2e | Chat header affordances: shop link + dispute entry (F2 follow-up) | 2026-12-08 | done (0d9bb5b, 2026-12-08) |
 
 Update the Status column (`pending` → `in progress` → `done (commit, date)`) as
 work proceeds; a phase that stalls goes back to `pending` with a note in §3.
@@ -994,9 +995,53 @@ Z3/Z4 tick assertions green).
 - "All participants" semantics: a transporter assigned after a message
   joins its tick set retroactively — their first open flips that history
   at once.
-- Header affordances approved as the next step (F2e): a "Report a
-  problem" entry into the existing dispute flow, and a "View shop" chip
-  to `/shops/[id]` (needs one field on the thread payload).
+
+---
+
+### F2e — Chat header affordances: shop link + dispute entry (F2 follow-up)
+**Status**: done (0d9bb5b, 2026-12-08)
+**Shipped**:
+- Thread payload gains `supplierId`: the distinct supplier ids behind the
+  order are already resolved for participant fan-out, so the payload now
+  echoes the id when there is exactly **one** (an unambiguous storefront);
+  a shared multi-supplier order and the admin observer both get `null`.
+- Chat header action bar (participants only — `thread && !thread.readOnly`
+  hides it from the read-only admin): a "View shop" chip to
+  `/shops/[supplierId]` when the payload carries one, and a "Report a
+  problem" chip to `/orders/[id]?report=1`.
+- The order detail page reads `?report=1` on mount (async path — the
+  `react-hooks/set-state-in-effect` rule rejects a synchronous flip) and
+  opens the existing dispute form. No new dispute logic: the section's
+  own gates (buyer + `OUT_FOR_DELIVERY`/`DELIVERED`, or an existing
+  dispute) decide whether the form ever renders; other viewers and
+  ineligible statuses simply ignore the flag.
+- New shared glyph `FlagIcon` (`Flag02Icon`); `StoreIcon` already
+  existed — no inline SVG added.
+- Tests: api **558 → 561** (+3: single-supplier id, multi-supplier null,
+  admin null); web **145 → 146** (+1 contract covering both chips, the
+  readonly gate, the glyphs and the deep link). Smoke: Z2 pins the
+  buyer's payload `supplierId` as a UUID, Z6 pins the admin's as `null`.
+**Deviations from plan**: none — this was the approved follow-up to F2d.
+**Gates**: api build ✓ · api lint ✓ (4 pre-existing mail warnings) · api
+test **561** (+3) · web build ✓ · web lint ✓ (0 errors, 17 baseline
+warnings) · web test **146** (+1) · smoke ✅ full run exit 0 (2026-12-08,
+Z2/Z6 shop-id assertions green).
+**Live journey** (local stack):
+- Buyer's chat room shows both chips under the header → "View shop"
+  opens the supplier storefront (`/shops/c6f6226d-…`, "BonAgri Farm",
+  BUSINESS VERIFIED) → back → "Report a problem" lands on
+  `…?report=1`; on a DELIVERED order the dispute form opens straight
+  away (reason select, description, Submit dispute). On a CONFIRMED
+  order the flag is correctly ignored — no dispute section exists yet.
+- The supplier's tab sees the same two chips; **0 console errors**
+  throughout (the only network noise was the known cold-load 401
+  refresh residue).
+**Residue / follow-ups**:
+- "Report a problem" is meaningful for buyers (they open disputes);
+  suppliers/transporters land on the order detail where their dispute
+  surface is status-only — a role-specific label could refine this.
+- The chip bar hides from admins entirely; if observers ever need a
+  storefront shortcut it can be re-added without the dispute chip.
 
 ---
 
@@ -1004,6 +1049,17 @@ Z3/Z4 tick assertions green).
 
 Cross-phase observations (baseline drift, decisions confirmed mid-flight,
 environment issues). Newest first.
+
+- 2026-12-08 — F2e done (`0d9bb5b`); baselines api **558 → 561** (+3
+  thread-payload shop-id tests), web **145 → 146** (+1 header-bar
+  contract), no migration. One lint lesson: opening the dispute form
+  from the `?report=1` flag had to move into the `fetchCurrentUser`
+  `.then` — a synchronous `setState` in an effect body trips
+  `react-hooks/set-state-in-effect` (0 errors kept). Environment: a
+  machine restart took Postgres down mid-run (smoke failed fast with
+  P1001 at step 1/12; `brew services list` showed it back a moment
+  later and the rerun passed clean) and killed both dev servers twice —
+  restarts were free of any code impact.
 
 - 2026-12-08 — F2d done (`978ba2d`, restyle `1d2a525`); baselines api
   **551 → 558** (+7 messages tick tests), web **143 → 145** (+2). One

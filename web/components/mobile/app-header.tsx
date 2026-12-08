@@ -15,11 +15,9 @@ import type { AuthUser } from "../../lib/auth";
 
 type AppHeaderProps = {
   cartCount: number;
-  notificationsOpen: boolean;
-  /** Rendered inside the bell dropdown (the existing notifications panel). */
-  notificationsPanel: ReactNode;
   onCart: () => void;
-  onToggleNotifications: () => void;
+  /** Opens the dedicated /notifications screen (the bell has no dropdown). */
+  onNotifications: () => void;
   /** The shared live-search bar, composed by the shell. */
   searchSlot?: ReactNode;
   showSearch?: boolean;
@@ -33,10 +31,8 @@ type AppHeaderProps = {
 
 export default function AppHeader({
   cartCount,
-  notificationsOpen,
-  notificationsPanel,
   onCart,
-  onToggleNotifications,
+  onNotifications,
   searchSlot,
   showSearch = true,
   user = null,
@@ -52,15 +48,6 @@ export default function AppHeader({
         showSearch ? "pb-1" : "pb-3"
       } lg:border-b lg:border-line lg:bg-surface/95 lg:pb-0 lg:backdrop-blur`}
     >
-      {notificationsOpen ? (
-        <button
-          type="button"
-          aria-label="Close notifications"
-          onClick={onToggleNotifications}
-          className="fixed inset-0 z-30 cursor-default bg-black/20"
-        />
-      ) : null}
-
       <div className="mx-auto max-w-2xl px-4 pt-3 lg:flex lg:max-w-[1600px] lg:items-center lg:gap-6 lg:px-6 lg:pt-4">
         {/* lg:contents lets the search bar slot in between the brand and the
             actions without changing the phone row. */}
@@ -97,14 +84,9 @@ export default function AppHeader({
 
             <button
               type="button"
-              onClick={onToggleNotifications}
+              onClick={onNotifications}
               aria-label="Notifications"
-              aria-expanded={notificationsOpen}
-              className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition ${
-                notificationsOpen
-                  ? "border-[#17633a] bg-[#eaf3ec] text-[#17633a]"
-                  : "border-[#d5ddd3] bg-white text-[#344238]"
-              }`}
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#d5ddd3] bg-white text-[#344238] transition hover:border-[#17633a] hover:text-[#17633a]"
             >
               <BellIcon className="h-[18px] w-[18px]" />
             </button>
@@ -208,12 +190,6 @@ export default function AppHeader({
           </Link>
         </div>
       </div>
-
-      {notificationsOpen ? (
-        <div className="absolute right-3 top-[calc(100%+8px)] z-50 max-h-[70vh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl bg-white p-3 shadow-2xl lg:right-6 lg:w-96">
-          {notificationsPanel}
-        </div>
-      ) : null}
     </header>
   );
 }

@@ -320,6 +320,9 @@ function SiteFooter({
 }) {
   if (selectedProduct) return null;
 
+  // The orders screen is components-only: it shows no site footer.
+  if (view === "orders") return null;
+
   // The cart screen keeps just a centered wordmark.
   if (view === "cart") {
     return (
@@ -508,9 +511,9 @@ export default function HomeShell({
   const contentColumnRef = useRef<HTMLDivElement | null>(null);
   const [addingToCart, setAddingToCart] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
-  // Mobile shell state: active tab, bell dropdown, quick-add confirmation.
+  // Mobile shell state: active tab and quick-add confirmation. The bell
+  // opens the dedicated /notifications screen — no dropdown state anymore.
   const [view, setView] = useState<ViewName>(initialView);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   // Guest header (mobile): hamburger dropdown — Become a supplier / Learn
   // more / Sign up / How it works.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -1365,7 +1368,6 @@ export default function HomeShell({
     if (nextView === view) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       contentColumnRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-      setNotificationsOpen(false);
       return;
     }
 
@@ -1376,7 +1378,6 @@ export default function HomeShell({
     }
 
     setView(nextView);
-    setNotificationsOpen(false);
     setCartOpen(false);
     window.scrollTo({ top: 0 });
     contentColumnRef.current?.scrollTo({ top: 0 });
@@ -1573,7 +1574,6 @@ export default function HomeShell({
       setActiveCategory(categoryName);
       setFilters((current) => ({ ...current, category: categoryName }));
       setActiveSegment("All");
-      setNotificationsOpen(false);
     }
 
     window.addEventListener("popstate", handlePopState);
@@ -2393,13 +2393,9 @@ export default function HomeShell({
                 ) : null}
                 <button
                   type="button"
-                  onClick={() => setNotificationsOpen((open) => !open)}
+                  onClick={() => router.push("/notifications")}
                   aria-label="Notifications"
-                  className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition ${
-                    notificationsOpen
-                      ? "border-[#17633a] bg-[#eaf3ec] text-[#17633a]"
-                      : "border-[#ccd5ca] bg-white text-[#344238] hover:border-[#17633a]"
-                  }`}
+                  className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#ccd5ca] bg-white text-[#344238] transition hover:border-[#17633a] hover:text-[#17633a]"
                 >
                   <BellIcon className="h-5 w-5" />
                 </button>
@@ -2507,17 +2503,6 @@ export default function HomeShell({
           </>
         ) : null}
 
-        {notificationsOpen ? (
-          <>
-            <div
-              className="fixed inset-0 z-30 cursor-default bg-black/10"
-              onClick={() => setNotificationsOpen(false)}
-            />
-            <div className="absolute right-6 top-[calc(100%+8px)] z-40 max-h-[70vh] w-96 overflow-y-auto rounded-2xl border border-[#dce2d9] bg-white p-4 shadow-2xl">
-              <NotificationsPanel title="Notifications" />
-            </div>
-          </>
-        ) : null}
       </header>
 
       {/* Guest phones: app-style search + promo carousel above the listings. */}
@@ -2724,8 +2709,6 @@ export default function HomeShell({
       {appMode && !selectedProduct ? (
         <AppHeader
           cartCount={cartCount}
-          notificationsOpen={notificationsOpen}
-          notificationsPanel={<NotificationsPanel title="Notifications" />}
           showSearch={view === "home" || view === "explore"}
           searchSlot={
             <MarketplaceSearch
@@ -2761,12 +2744,12 @@ export default function HomeShell({
             }
             goTo("cart");
           }}
-          onToggleNotifications={() => {
+          onNotifications={() => {
             if (sessionChecked && !currentUser) {
               promptSignIn("view notifications");
               return;
             }
-            setNotificationsOpen((open) => !open);
+            router.push("/notifications");
           }}
           user={currentUser}
           deliverTo={deliverTo}

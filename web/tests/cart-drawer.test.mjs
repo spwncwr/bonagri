@@ -68,7 +68,7 @@ test("the drawer issues no requests of its own", () => {
 test("the header cart icon opens the drawer only on desktop (lg+)", () => {
   const from = shell.indexOf("onCart={() => {");
   assert.notEqual(from, -1, "AppHeader onCart handler missing");
-  const handler = shell.slice(from, shell.indexOf("onToggleNotifications", from));
+  const handler = shell.slice(from, shell.indexOf("onNotifications", from));
 
   assert.match(handler, /min-width: 1024px/, "desktop gate missing");
   assert.match(handler, /setCartOpen\(true\)/);

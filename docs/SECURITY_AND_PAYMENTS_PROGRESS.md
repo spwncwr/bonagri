@@ -57,6 +57,7 @@ record actuals in §3).
 | F2d | Chat room restyle + delivery/read ticks (F2 follow-up) | 2026-12-08 | done (978ba2d, 2026-12-08) |
 | F2e | Chat header affordances: shop link + dispute entry (F2 follow-up) | 2026-12-08 | done (0d9bb5b, 2026-12-08) |
 | F2f | Chat bubbles-only rows + shop storefront modernisation | 2026-12-08 | done (7fbf354, 2820315, 2026-12-08) |
+| F2g | Notifications screen + orders footer removal | 2026-12-08 | done (9ed2343, 2026-12-08) |
 
 Update the Status column (`pending` → `in progress` → `done (commit, date)`) as
 work proceeds; a phase that stalls goes back to `pending` with a note in §3.
@@ -1050,6 +1051,24 @@ Z2/Z6 shop-id assertions green).
 
 Cross-phase observations (baseline drift, decisions confirmed mid-flight,
 environment issues). Newest first.
+
+- 2026-12-08 — F2g done (`9ed2343`); baselines web **149 → 151** (+2
+  contracts in the new `tests/notifications-screen.test.mjs`; the
+  cart-drawer test's handler slice now ends at `onNotifications`), api
+  unchanged (**561**). Frontend-only: web build ✓ (new `/notifications`
+  route), lint ✓ (0 errors, 17 baseline warnings), full smoke exit 0.
+  The header bell no longer toggles an inline dropdown — both header
+  variants (the shared `AppHeader` and the marketing header) navigate to
+  `/notifications`, a session-guarded screen (any signed-in role; the
+  API is JWT-only and self-scoped) with a back affordance and the
+  existing `NotificationsPanel` full-page; the panel keeps its inline
+  use in settings. All `notificationsOpen` state and both dropdown
+  blocks were deleted. `SiteFooter` now bails out for `view === "orders"`
+  so the orders screen renders only its own components (the two render
+  call sites are untouched, so the buyer-desktop placement contract
+  still holds). Live journey verified with 0 console errors: `/orders`
+  shows zero `<footer>` elements, bell → `/notifications` (live "3
+  unread" list) → Back → `/orders`.
 
 - 2026-12-08 — F2f style pass done (`7fbf354` chat rows, `2820315` shop
   screen); baselines web **146 → 149** (+1 bubbles-only contract, new

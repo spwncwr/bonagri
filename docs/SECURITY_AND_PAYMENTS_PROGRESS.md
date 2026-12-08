@@ -56,6 +56,7 @@ record actuals in §3).
 | F2c | Dedicated order chat screen (F2 follow-up) | 2026-12-08 | done (0d42593, 2026-12-08) |
 | F2d | Chat room restyle + delivery/read ticks (F2 follow-up) | 2026-12-08 | done (978ba2d, 2026-12-08) |
 | F2e | Chat header affordances: shop link + dispute entry (F2 follow-up) | 2026-12-08 | done (0d9bb5b, 2026-12-08) |
+| F2f | Chat bubbles-only rows + shop storefront modernisation | 2026-12-08 | done (7fbf354, 2820315, 2026-12-08) |
 
 Update the Status column (`pending` → `in progress` → `done (commit, date)`) as
 work proceeds; a phase that stalls goes back to `pending` with a note in §3.
@@ -1049,6 +1050,21 @@ Z2/Z6 shop-id assertions green).
 
 Cross-phase observations (baseline drift, decisions confirmed mid-flight,
 environment issues). Newest first.
+
+- 2026-12-08 — F2f style pass done (`7fbf354` chat rows, `2820315` shop
+  screen); baselines web **146 → 149** (+1 bubbles-only contract, new
+  `tests/shop-storefront.test.mjs` with 2 contracts), api unchanged
+  (**561**). Frontend-only: web build ✓, lint ✓ (0 errors, 17 baseline
+  warnings), full smoke exit 0. The message stream no longer renders the
+  per-run avatar circle beside receiver bubbles (rows are bubble-only;
+  the header counterpart avatar and the in-bubble sender-name label
+  stay). The `/shops/[id]` screen was rebuilt around an emerald gradient
+  banner with the profile card overlapping it, a listings/rating/tenure
+  stat strip (review-weighted `avgRating`, omitted when a shop has no
+  reviews) and richer cards (category chip, star ratings, low-stock
+  pill, hover lift + arrow affordance). Note: the web `next dev`
+  Turbopack worker panicked once mid-session (known upstream
+  `turbo-tasks` internal error, not app code) — a clean restart fixed it.
 
 - 2026-12-08 — F2e done (`0d9bb5b`); baselines api **558 → 561** (+3
   thread-payload shop-id tests), web **145 → 146** (+1 header-bar

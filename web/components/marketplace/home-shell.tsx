@@ -6,6 +6,8 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import NotificationsPanel from "../notifications/notifications-panel";
 import SignInSheet from "../auth/sign-in-sheet";
+import { OrderThread } from "../messages/order-thread";
+import { useMessageUnreads } from "../messages/use-message-unreads";
 import { BrandIcon, BrandLogo } from "../brand/logo";
 import GuestWalkthrough from "../onboarding/guest-walkthrough";
 import FilterSheet, {
@@ -477,6 +479,9 @@ export default function HomeShell({
   >([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
+  // F2: the bulk unread feed powers every My Orders card's "Messages" badge.
+  // Guests skip it — no session means no threads to badge (and no 401 poll).
+  const unreadMessages = useMessageUnreads(Boolean(currentUser));
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(
     null,
   );
@@ -3922,6 +3927,16 @@ export default function HomeShell({
                                   </button>
                                 ) : null}
                               </div>
+                            </div>
+
+                            {/* F2: the order thread — the buyer with the
+                                supplier (and the assigned transporter once a
+                                job is claimed); collapsed so the badge shows. */}
+                            <div className="mt-3.5 border-t border-dashed border-[#e4eae0] pt-3.5">
+                              <OrderThread
+                                orderId={order.id}
+                                unread={unreadMessages[order.id] ?? 0}
+                              />
                             </div>
                           </article>
                         );

@@ -11,10 +11,15 @@ const API_BASE_URL =
 // cursor; this only powers the collapsed "Messages (n)" badges.
 const REFRESH_MS = 30000;
 
-export function useMessageUnreads() {
+export function useMessageUnreads(enabled = true) {
   const [counts, setCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
+    // Signed-out shells have no threads to badge — skip the feed rather than
+    // poll /api/messages/unread into a 401 every 30s (the buyer shell mounts
+    // this for guests too; callers pass Boolean(currentUser)).
+    if (!enabled) return;
+
     let cancelled = false;
 
     const load = async () => {
@@ -43,7 +48,7 @@ export function useMessageUnreads() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, []);
+  }, [enabled]);
 
   return counts;
 }

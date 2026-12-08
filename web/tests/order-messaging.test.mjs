@@ -9,6 +9,7 @@ const read = (relative) =>
 const thread = read("../components/messages/order-thread.tsx");
 const unreads = read("../components/messages/use-message-unreads.ts");
 const buyerDetail = read("../app/orders/[id]/page.tsx");
+const buyerList = read("../components/marketplace/home-shell.tsx");
 const supplierOrders = read("../app/supplier/orders/page.tsx");
 const transport = read("../app/transport/page.tsx");
 
@@ -57,6 +58,17 @@ test("the bulk badge feed is one request for every visible card", () => {
   assert.match(unreads, /Silent: badges simply refresh on the next tick/);
 });
 
+test("the badge feed can be disabled so guests never poll it", () => {
+  // signed-out shells (the buyer marketplace mounts for guests) skip the
+  // feed entirely instead of firing a 401 every 30s
+  assert.match(unreads, /export function useMessageUnreads\(enabled = true\)/);
+  assert.match(unreads, /if \(!enabled\) return;/);
+  assert.match(unreads, /\}, \[enabled\]\);/);
+  // every existing caller still runs with the default (enabled) behaviour
+  assert.match(supplierOrders, /useMessageUnreads\(\)/);
+  assert.match(transport, /useMessageUnreads\(\)/);
+});
+
 test("the buyer order detail carries an always-available thread", () => {
   assert.match(buyerDetail, /import \{ OrderThread \}/);
   assert.match(buyerDetail, /<OrderThread orderId=\{order\.id\} defaultOpen \/>/);
@@ -93,4 +105,23 @@ test("the transporter detail sheet threads with the same badge feed", () => {
   );
   // the dark sheet scrolls so the open thread stays reachable
   assert.match(transport, /max-h-\[92vh\][^"]*overflow-y-auto/);
+});
+
+test("the buyer My Orders cards thread with the bulk unread badge", () => {
+  assert.match(buyerList, /import \{ OrderThread \}/);
+  assert.match(buyerList, /import \{ useMessageUnreads \}/);
+  // guests never poll: the feed is gated on a signed-in session
+  assert.match(
+    buyerList,
+    /const unreadMessages = useMessageUnreads\(Boolean\(currentUser\)\)/,
+  );
+  assert.match(
+    buyerList,
+    /<OrderThread\s*\n?\s*orderId=\{order\.id\}\s*\n?\s*unread=\{unreadMessages\[order\.id\] \?\? 0\}/,
+  );
+  // it sits inside each order card, after the actions row
+  assert.match(
+    buyerList,
+    /F2: the order thread — the buyer with the[\s\S]{0,300}<OrderThread/,
+  );
 });

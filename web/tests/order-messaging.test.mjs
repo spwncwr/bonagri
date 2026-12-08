@@ -55,16 +55,36 @@ test("the restyled room keeps an accessible, icon-driven composer", () => {
   // the send control is icon-only, so its label carries the accessible name
   assert.match(chat, /aria-label=\{sending \? "Sending" : "Send"\}/);
   // every glyph comes from the shared Hugeicons set, not inline SVG
-  assert.match(
-    chat,
-    /import \{ ArrowLeftIcon, ChatIcon, SendIcon \} from "\.\.\/mobile\/icons"/,
-  );
+  const iconImport = chat.match(/import \{([^}]*)\} from "\.\.\/mobile\/icons"/);
+  assert.ok(iconImport, "the chat must import from the shared icon set");
+  for (const glyph of [
+    "ArrowLeftIcon",
+    "ChatIcon",
+    "CheckIcon",
+    "DoubleCheckIcon",
+    "SendIcon",
+  ]) {
+    assert.ok(iconImport[1].includes(glyph), `missing ${glyph}`);
+  }
   assert.match(icons, /export const ChatIcon = wrap\(/);
   assert.match(icons, /export const SendIcon = wrap\(/);
   assert.doesNotMatch(chat, /<svg/);
   // WhatsApp-style grouping: one avatar + sender name per run of messages
   assert.match(chat, /const startsGroup =/);
   assert.match(chat, /!message\.isOwn && startsGroup/);
+});
+
+test("own bubbles carry the WhatsApp-style delivery and read ticks", () => {
+  // F2d: the thread payload carries per-message tick state (the API's
+  // messages service computes it from the participants' cursors)
+  assert.match(chat, /delivered: boolean/);
+  assert.match(chat, /read: boolean/);
+  // lone check → double → the pair in WhatsApp's read blue
+  assert.match(chat, /function MessageTicks/);
+  assert.match(chat, /text-\[#53bdeb\]/);
+  // rendered only on the sender's own rows, beside the timestamp
+  assert.match(chat, /message\.isOwn \?[\s\S]{0,60}<MessageTicks/);
+  assert.match(icons, /export const DoubleCheckIcon = wrap\(/);
 });
 
 test("send waits for a non-empty trimmed body and reports failures inline", () => {

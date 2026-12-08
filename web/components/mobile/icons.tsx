@@ -21,6 +21,7 @@ import {
   Chat01Icon as ChatGlyph,
   Cancel01Icon as CloseGlyph,
   CheckIcon as CheckGlyph,
+  CheckCheckIcon as DoubleCheckGlyph,
   ChevronRightIcon as ChevronRightGlyph,
   Compass01Icon as CompassGlyph,
   Globe02Icon as GlobeGlyph,
@@ -109,7 +110,8 @@ export const TranslateIcon = wrap(TranslateGlyph, "h-5 w-5");
 export const CompassIcon = wrap(CompassGlyph, "h-4 w-4");
 export const ExpandIcon = wrap(ExpandGlyph, "h-4 w-4");
 export const ShrinkIcon = wrap(ShrinkGlyph, "h-4 w-4");
-// Chat room glyphs: the message bubble (header fallback + empty state) and
-// the send plane on the composer.
+// Chat room glyphs: the message bubble (header fallback + empty state), the
+// send plane on the composer, and the WhatsApp-style state ticks (F2d).
 export const ChatIcon = wrap(ChatGlyph, "h-5 w-5");
 export const SendIcon = wrap(SentGlyph, "h-4 w-4");
+export const DoubleCheckIcon = wrap(DoubleCheckGlyph, "h-3.5 w-3.5");

@@ -809,7 +809,8 @@ model Notification {
 
 // F2: one thread per order — text-only messages between the order's
 // participants (buyer, owning supplier, assigned transporter once claimed).
-// Polling-only MVP: no realtime infra, no media, no read receipts.
+// Polling-only MVP: no realtime infra, no media. Delivery/read ticks (F2d)
+// are derived from the per-participant cursors below — no per-message state.
 // Cascade: deleting an order removes its conversation.
 model OrderMessage {
   id        String   @id @default(uuid())
@@ -823,15 +824,19 @@ model OrderMessage {
   @@index([orderId, createdAt])
 }
 
-// F2: per-participant read cursor (one row per order+user) — drives the
-// unread badge: messages newer than lastReadAt are unread for that user.
+// F2: per-participant thread cursors (one row per order+user) — lastReadAt
+// drives the unread badge: messages newer than lastReadAt are unread for
+// that user. lastFetchedAt (F2d) records when the participant's client last
+// pulled the thread (open-room poll or bulk badge feed) and feeds the
+// WhatsApp-style delivered tick; read uses lastReadAt.
 model OrderThreadRead {
-  orderId    String
-  userId     String
-  lastReadAt DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId       String
+  userId        String
+  lastReadAt    DateTime @default(now())
+  lastFetchedAt DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([orderId, userId])
 }

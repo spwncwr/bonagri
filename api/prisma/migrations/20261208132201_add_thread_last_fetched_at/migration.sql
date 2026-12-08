@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "OrderThreadRead" ADD COLUMN     "lastFetchedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;

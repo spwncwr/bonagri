@@ -8,6 +8,8 @@ type PrismaMock = {
     findUnique: jest.Mock;
     findMany: jest.Mock;
     upsert: jest.Mock;
+    createMany: jest.Mock;
+    updateMany: jest.Mock;
   };
   user: { findMany: jest.Mock };
   supplierProfile: { findUnique: jest.Mock; findMany: jest.Mock };
@@ -26,6 +28,8 @@ function makePrisma(): PrismaMock {
       findUnique: jest.fn(),
       findMany: jest.fn(),
       upsert: jest.fn(),
+      createMany: jest.fn(),
+      updateMany: jest.fn(),
     },
     user: { findMany: jest.fn() },
     supplierProfile: { findUnique: jest.fn(), findMany: jest.fn() },
@@ -72,6 +76,7 @@ function primeHappyPath(prisma: PrismaMock) {
     userId: "tp-user-1",
   });
   prisma.orderThreadRead.findUnique.mockResolvedValue(null);
+  prisma.orderThreadRead.findMany.mockResolvedValue([]);
   prisma.orderMessage.findMany.mockResolvedValue([]);
   prisma.orderMessage.count.mockResolvedValue(0);
   prisma.user.findMany.mockImplementation(
@@ -362,6 +367,150 @@ describe("MessagesService (F2)", () => {
         counts: {},
       });
       expect(prisma.order.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  // F2d: WhatsApp-style ticks on the sender's own bubbles — delivered when
+  // every other participant's client pulled the thread at/after the message,
+  // read when their read cursor is at/after it. Admins never see or create
+  // tick state; counterpart messages never carry it.
+  describe("delivery + read ticks (F2d)", () => {
+    const SENT_AT = new Date("2026-11-19T10:00:00Z");
+    const AFTER = new Date("2026-11-19T11:00:00Z");
+    const BEFORE = new Date("2026-11-19T09:00:00Z");
+
+    function primeThread(prisma: PrismaMock, cursors: unknown[]) {
+      primeHappyPath(prisma);
+      prisma.orderMessage.findMany.mockResolvedValue([
+        { id: "msg-1", body: "Thursday works", createdAt: SENT_AT, senderId: "buyer-1" },
+      ]);
+      prisma.orderThreadRead.findMany.mockResolvedValue(cursors);
+    }
+
+    it("ticks a sender's message delivered + read once every other cursor passes it", async () => {
+      const { service, prisma } = makeService();
+      primeThread(prisma, [
+        { userId: "sup-user-1", lastReadAt: AFTER, lastFetchedAt: AFTER },
+        { userId: "tp-user-1", lastReadAt: AFTER, lastFetchedAt: AFTER },
+      ]);
+
+      const result = await service.listMessages("order-1", BUYER);
+
+      expect(result.messages).toHaveLength(1);
+      expect(result.messages[0]).toMatchObject({
+        isOwn: true,
+        delivered: true,
+        read: true,
+      });
+    });
+
+    it("stays delivered-not-read while the counterparts pulled but never opened the room", async () => {
+      const { service, prisma } = makeService();
+      primeThread(prisma, [
+        { userId: "sup-user-1", lastReadAt: BEFORE, lastFetchedAt: AFTER },
+        { userId: "tp-user-1", lastReadAt: BEFORE, lastFetchedAt: AFTER },
+      ]);
+
+      const result = await service.listMessages("order-1", BUYER);
+
+      expect(result.messages[0]).toMatchObject({
+        delivered: true,
+        read: false,
+      });
+    });
+
+    it("a participant with no cursor row yet holds the message at a single tick", async () => {
+      const { service, prisma } = makeService();
+      // The supplier pulled and read; the transporter has no row at all —
+      // "all participants" fails, so nothing is delivered or read yet.
+      primeThread(prisma, [
+        { userId: "sup-user-1", lastReadAt: AFTER, lastFetchedAt: AFTER },
+      ]);
+
+      const result = await service.listMessages("order-1", BUYER);
+
+      expect(result.messages[0]).toMatchObject({
+        delivered: false,
+        read: false,
+      });
+    });
+
+    it("never ticks a counterpart's message for its own sender", async () => {
+      const { service, prisma } = makeService();
+      primeHappyPath(prisma);
+      prisma.orderMessage.findMany.mockResolvedValue([
+        { id: "msg-2", body: "On my way", createdAt: SENT_AT, senderId: "sup-user-1" },
+      ]);
+      prisma.orderThreadRead.findMany.mockResolvedValue([
+        { userId: "sup-user-1", lastReadAt: AFTER, lastFetchedAt: AFTER },
+        { userId: "tp-user-1", lastReadAt: AFTER, lastFetchedAt: AFTER },
+      ]);
+
+      const result = await service.listMessages("order-1", BUYER);
+
+      expect(result.messages[0]).toMatchObject({
+        isOwn: false,
+        delivered: false,
+        read: false,
+      });
+    });
+
+    it("gives an admin observer no tick state at all", async () => {
+      const { service, prisma } = makeService();
+      primeHappyPath(prisma);
+      prisma.orderMessage.findMany.mockResolvedValue([
+        { id: "msg-1", body: "hi", createdAt: SENT_AT, senderId: "buyer-1" },
+      ]);
+
+      const result = await service.listMessages("order-1", ADMIN);
+
+      expect(result.messages[0]).toMatchObject({
+        delivered: false,
+        read: false,
+      });
+      // Read-only observers have no participants, so no cursor query runs.
+      expect(prisma.orderThreadRead.findMany).not.toHaveBeenCalled();
+    });
+
+    it("advances delivery (never the read cursor) when the room pulls", async () => {
+      const { service, prisma } = makeService();
+      primeHappyPath(prisma);
+
+      await service.listMessages("order-1", BUYER);
+
+      expect(prisma.orderThreadRead.upsert).toHaveBeenCalledWith({
+        where: { orderId_userId: { orderId: "order-1", userId: "buyer-1" } },
+        create: { orderId: "order-1", userId: "buyer-1", lastReadAt: new Date(0) },
+        update: { lastFetchedAt: expect.any(Date) },
+      });
+    });
+
+    it("advances delivery across the caller's orders when the bulk badge feed pulls", async () => {
+      const { service, prisma } = makeService();
+      primeHappyPath(prisma);
+      prisma.order.findMany.mockResolvedValue([
+        { id: "order-1" },
+        { id: "order-2" },
+      ]);
+      prisma.orderThreadRead.findMany.mockResolvedValue([]);
+      prisma.orderMessage.findMany.mockResolvedValue([]);
+
+      await service.unreadCounts(BUYER);
+
+      // Missing rows are seeded with an EPOCH read cursor (a fetch is not a
+      // read — badge counts stay identical to "no row"), then every row's
+      // delivery cursor moves to now.
+      expect(prisma.orderThreadRead.createMany).toHaveBeenCalledWith({
+        data: [
+          { orderId: "order-1", userId: "buyer-1", lastReadAt: new Date(0) },
+          { orderId: "order-2", userId: "buyer-1", lastReadAt: new Date(0) },
+        ],
+        skipDuplicates: true,
+      });
+      expect(prisma.orderThreadRead.updateMany).toHaveBeenCalledWith({
+        where: { orderId: { in: ["order-1", "order-2"] }, userId: "buyer-1" },
+        data: { lastFetchedAt: expect.any(Date) },
+      });
     });
   });
 });

@@ -28,6 +28,7 @@ export type OrderThreadReadMinAggregateOutputType = {
   orderId: string | null
   userId: string | null
   lastReadAt: Date | null
+  lastFetchedAt: Date | null
   updatedAt: Date | null
 }
 
@@ -35,6 +36,7 @@ export type OrderThreadReadMaxAggregateOutputType = {
   orderId: string | null
   userId: string | null
   lastReadAt: Date | null
+  lastFetchedAt: Date | null
   updatedAt: Date | null
 }
 
@@ -42,6 +44,7 @@ export type OrderThreadReadCountAggregateOutputType = {
   orderId: number
   userId: number
   lastReadAt: number
+  lastFetchedAt: number
   updatedAt: number
   _all: number
 }
@@ -51,6 +54,7 @@ export type OrderThreadReadMinAggregateInputType = {
   orderId?: true
   userId?: true
   lastReadAt?: true
+  lastFetchedAt?: true
   updatedAt?: true
 }
 
@@ -58,6 +62,7 @@ export type OrderThreadReadMaxAggregateInputType = {
   orderId?: true
   userId?: true
   lastReadAt?: true
+  lastFetchedAt?: true
   updatedAt?: true
 }
 
@@ -65,6 +70,7 @@ export type OrderThreadReadCountAggregateInputType = {
   orderId?: true
   userId?: true
   lastReadAt?: true
+  lastFetchedAt?: true
   updatedAt?: true
   _all?: true
 }
@@ -145,6 +151,7 @@ export type OrderThreadReadGroupByOutputType = {
   orderId: string
   userId: string
   lastReadAt: Date
+  lastFetchedAt: Date
   updatedAt: Date
   _count: OrderThreadReadCountAggregateOutputType | null
   _min: OrderThreadReadMinAggregateOutputType | null
@@ -173,6 +180,7 @@ export type OrderThreadReadWhereInput = {
   orderId?: Prisma.StringFilter<"OrderThreadRead"> | string
   userId?: Prisma.StringFilter<"OrderThreadRead"> | string
   lastReadAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
+  lastFetchedAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
   order?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -182,6 +190,7 @@ export type OrderThreadReadOrderByWithRelationInput = {
   orderId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   lastReadAt?: Prisma.SortOrder
+  lastFetchedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   order?: Prisma.OrderOrderByWithRelationInput
   user?: Prisma.UserOrderByWithRelationInput
@@ -195,6 +204,7 @@ export type OrderThreadReadWhereUniqueInput = Prisma.AtLeast<{
   orderId?: Prisma.StringFilter<"OrderThreadRead"> | string
   userId?: Prisma.StringFilter<"OrderThreadRead"> | string
   lastReadAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
+  lastFetchedAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
   order?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -204,6 +214,7 @@ export type OrderThreadReadOrderByWithAggregationInput = {
   orderId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   lastReadAt?: Prisma.SortOrder
+  lastFetchedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.OrderThreadReadCountOrderByAggregateInput
   _max?: Prisma.OrderThreadReadMaxOrderByAggregateInput
@@ -217,11 +228,13 @@ export type OrderThreadReadScalarWhereWithAggregatesInput = {
   orderId?: Prisma.StringWithAggregatesFilter<"OrderThreadRead"> | string
   userId?: Prisma.StringWithAggregatesFilter<"OrderThreadRead"> | string
   lastReadAt?: Prisma.DateTimeWithAggregatesFilter<"OrderThreadRead"> | Date | string
+  lastFetchedAt?: Prisma.DateTimeWithAggregatesFilter<"OrderThreadRead"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"OrderThreadRead"> | Date | string
 }
 
 export type OrderThreadReadCreateInput = {
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
   order: Prisma.OrderCreateNestedOneWithoutThreadReadsInput
   user: Prisma.UserCreateNestedOneWithoutThreadReadsInput
@@ -231,11 +244,13 @@ export type OrderThreadReadUncheckedCreateInput = {
   orderId: string
   userId: string
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
 }
 
 export type OrderThreadReadUpdateInput = {
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   order?: Prisma.OrderUpdateOneRequiredWithoutThreadReadsNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutThreadReadsNestedInput
@@ -245,6 +260,7 @@ export type OrderThreadReadUncheckedUpdateInput = {
   orderId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -252,11 +268,13 @@ export type OrderThreadReadCreateManyInput = {
   orderId: string
   userId: string
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
 }
 
 export type OrderThreadReadUpdateManyMutationInput = {
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -264,6 +282,7 @@ export type OrderThreadReadUncheckedUpdateManyInput = {
   orderId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -286,6 +305,7 @@ export type OrderThreadReadCountOrderByAggregateInput = {
   orderId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   lastReadAt?: Prisma.SortOrder
+  lastFetchedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -293,6 +313,7 @@ export type OrderThreadReadMaxOrderByAggregateInput = {
   orderId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   lastReadAt?: Prisma.SortOrder
+  lastFetchedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -300,6 +321,7 @@ export type OrderThreadReadMinOrderByAggregateInput = {
   orderId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   lastReadAt?: Prisma.SortOrder
+  lastFetchedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -389,6 +411,7 @@ export type OrderThreadReadUncheckedUpdateManyWithoutOrderNestedInput = {
 
 export type OrderThreadReadCreateWithoutUserInput = {
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
   order: Prisma.OrderCreateNestedOneWithoutThreadReadsInput
 }
@@ -396,6 +419,7 @@ export type OrderThreadReadCreateWithoutUserInput = {
 export type OrderThreadReadUncheckedCreateWithoutUserInput = {
   orderId: string
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
 }
 
@@ -432,11 +456,13 @@ export type OrderThreadReadScalarWhereInput = {
   orderId?: Prisma.StringFilter<"OrderThreadRead"> | string
   userId?: Prisma.StringFilter<"OrderThreadRead"> | string
   lastReadAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
+  lastFetchedAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"OrderThreadRead"> | Date | string
 }
 
 export type OrderThreadReadCreateWithoutOrderInput = {
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutThreadReadsInput
 }
@@ -444,6 +470,7 @@ export type OrderThreadReadCreateWithoutOrderInput = {
 export type OrderThreadReadUncheckedCreateWithoutOrderInput = {
   userId: string
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
 }
 
@@ -476,11 +503,13 @@ export type OrderThreadReadUpdateManyWithWhereWithoutOrderInput = {
 export type OrderThreadReadCreateManyUserInput = {
   orderId: string
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
 }
 
 export type OrderThreadReadUpdateWithoutUserInput = {
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   order?: Prisma.OrderUpdateOneRequiredWithoutThreadReadsNestedInput
 }
@@ -488,23 +517,27 @@ export type OrderThreadReadUpdateWithoutUserInput = {
 export type OrderThreadReadUncheckedUpdateWithoutUserInput = {
   orderId?: Prisma.StringFieldUpdateOperationsInput | string
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type OrderThreadReadUncheckedUpdateManyWithoutUserInput = {
   orderId?: Prisma.StringFieldUpdateOperationsInput | string
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type OrderThreadReadCreateManyOrderInput = {
   userId: string
   lastReadAt?: Date | string
+  lastFetchedAt?: Date | string
   updatedAt?: Date | string
 }
 
 export type OrderThreadReadUpdateWithoutOrderInput = {
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutThreadReadsNestedInput
 }
@@ -512,12 +545,14 @@ export type OrderThreadReadUpdateWithoutOrderInput = {
 export type OrderThreadReadUncheckedUpdateWithoutOrderInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type OrderThreadReadUncheckedUpdateManyWithoutOrderInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   lastReadAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastFetchedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -527,6 +562,7 @@ export type OrderThreadReadSelect<ExtArgs extends runtime.Types.Extensions.Inter
   orderId?: boolean
   userId?: boolean
   lastReadAt?: boolean
+  lastFetchedAt?: boolean
   updatedAt?: boolean
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -536,6 +572,7 @@ export type OrderThreadReadSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   orderId?: boolean
   userId?: boolean
   lastReadAt?: boolean
+  lastFetchedAt?: boolean
   updatedAt?: boolean
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -545,6 +582,7 @@ export type OrderThreadReadSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   orderId?: boolean
   userId?: boolean
   lastReadAt?: boolean
+  lastFetchedAt?: boolean
   updatedAt?: boolean
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -554,10 +592,11 @@ export type OrderThreadReadSelectScalar = {
   orderId?: boolean
   userId?: boolean
   lastReadAt?: boolean
+  lastFetchedAt?: boolean
   updatedAt?: boolean
 }
 
-export type OrderThreadReadOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"orderId" | "userId" | "lastReadAt" | "updatedAt", ExtArgs["result"]["orderThreadRead"]>
+export type OrderThreadReadOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"orderId" | "userId" | "lastReadAt" | "lastFetchedAt" | "updatedAt", ExtArgs["result"]["orderThreadRead"]>
 export type OrderThreadReadInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -581,6 +620,7 @@ export type $OrderThreadReadPayload<ExtArgs extends runtime.Types.Extensions.Int
     orderId: string
     userId: string
     lastReadAt: Date
+    lastFetchedAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["orderThreadRead"]>
   composites: {}
@@ -1010,6 +1050,7 @@ export interface OrderThreadReadFieldRefs {
   readonly orderId: Prisma.FieldRef<"OrderThreadRead", 'String'>
   readonly userId: Prisma.FieldRef<"OrderThreadRead", 'String'>
   readonly lastReadAt: Prisma.FieldRef<"OrderThreadRead", 'DateTime'>
+  readonly lastFetchedAt: Prisma.FieldRef<"OrderThreadRead", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"OrderThreadRead", 'DateTime'>
 }
     

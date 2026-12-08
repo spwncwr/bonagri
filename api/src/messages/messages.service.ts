@@ -40,6 +40,16 @@ export class MessagesService {
   async listMessages(orderId: string, actor: MessageActor) {
     const access = await this.resolveAccess(orderId, actor);
 
+    // F2d: the pull itself is the delivery signal — this participant's
+    // client just fetched the thread. A bare fetch never advances the READ
+    // cursor (an unread epoch row keeps the badge truthful), so merely
+    // polling can't fake a read.
+    await this.prisma.orderThreadRead.upsert({
+      where: { orderId_userId: { orderId, userId: actor.id } },
+      create: { orderId, userId: actor.id, lastReadAt: new Date(0) },
+      update: { lastFetchedAt: new Date() },
+    });
+
     // Latest 200 messages, returned oldest-first (readable thread order).
     const messages = await this.prisma.orderMessage.findMany({
       where: { orderId },
@@ -57,6 +67,40 @@ export class MessagesService {
       messages.map((message) => message.senderId),
     );
 
+    // F2d: the other participants' cursors become the WhatsApp-style ticks
+    // on the caller's OWN bubbles — delivered once every other participant's
+    // client pulled the thread at/after the message, read once their read
+    // cursor is at/after it. A participant with no cursor row yet counts as
+    // never having pulled (missing = epoch); read-only observers (admin)
+    // and counterpart messages never carry ticks.
+    const others = [...access.participantIds].filter(
+      (userId) => userId !== actor.id,
+    );
+    const cursors =
+      others.length > 0
+        ? await this.prisma.orderThreadRead.findMany({
+            where: { orderId, userId: { in: others } },
+            select: { userId: true, lastReadAt: true, lastFetchedAt: true },
+          })
+        : [];
+    const byUser = new Map(cursors.map((cursor) => [cursor.userId, cursor]));
+    const EPOCH = new Date(0);
+
+    const tickState = (senderId: string, createdAt: Date) => {
+      if (access.readOnly || senderId !== actor.id || others.length === 0) {
+        return { delivered: false, read: false };
+      }
+
+      let delivered = true;
+      let read = true;
+      for (const userId of others) {
+        const cursor = byUser.get(userId);
+        if ((cursor?.lastFetchedAt ?? EPOCH) < createdAt) delivered = false;
+        if ((cursor?.lastReadAt ?? EPOCH) < createdAt) read = false;
+      }
+      return { delivered, read };
+    };
+
     return {
       orderNumber: access.orderNumber,
       readOnly: access.readOnly,
@@ -64,14 +108,22 @@ export class MessagesService {
       messages: messages
         .slice()
         .reverse()
-        .map((message) => ({
-          id: message.id,
-          body: message.body,
-          createdAt: message.createdAt,
-          senderId: message.senderId,
-          senderName: names[message.senderId] ?? "Unknown",
-          isOwn: message.senderId === actor.id,
-        })),
+        .map((message) => {
+          const { delivered, read } = tickState(
+            message.senderId,
+            message.createdAt,
+          );
+          return {
+            id: message.id,
+            body: message.body,
+            createdAt: message.createdAt,
+            senderId: message.senderId,
+            senderName: names[message.senderId] ?? "Unknown",
+            isOwn: message.senderId === actor.id,
+            delivered,
+            read,
+          };
+        }),
     };
   }
 
@@ -222,6 +274,24 @@ export class MessagesService {
         counts[message.orderId] = (counts[message.orderId] ?? 0) + 1;
       }
     }
+
+    // F2d: a live badge feed means this participant's device is pulling
+    // every one of these threads — advance the DELIVERY cursor only (a
+    // fetch is never a read). Epoch rows keep the badge counts identical
+    // to "no row yet"; the read cursor is untouched.
+    const now = new Date();
+    await this.prisma.orderThreadRead.createMany({
+      data: orderIds.map((orderId) => ({
+        orderId,
+        userId: actor.id,
+        lastReadAt: new Date(0),
+      })),
+      skipDuplicates: true,
+    });
+    await this.prisma.orderThreadRead.updateMany({
+      where: { orderId: { in: orderIds }, userId: actor.id },
+      data: { lastFetchedAt: now },
+    });
 
     return { counts };
   }

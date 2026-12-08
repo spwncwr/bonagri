@@ -3801,6 +3801,7 @@ export const OrderThreadReadScalarFieldEnum = {
   orderId: 'orderId',
   userId: 'userId',
   lastReadAt: 'lastReadAt',
+  lastFetchedAt: 'lastFetchedAt',
   updatedAt: 'updatedAt'
 } as const
 

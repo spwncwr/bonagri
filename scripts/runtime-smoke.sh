@@ -5914,6 +5914,25 @@ if ! grep -q '"unreadCount"[[:space:]]*:[[:space:]]*0' "$LOG_DIR/z-thread-buyer3
   fail "Buyer unread did not drop to zero after mark-read."
 fi
 
+# F2d tick evidence: the supplier's own reply holds a single sent tick —
+# the assigned transporter has not pulled the thread yet, so "delivered to
+# everyone" is false even though the buyer already read it.
+Z_SUPPLIER_TICK_HTTP="$(
+  curl -sS -o "$LOG_DIR/z-thread-supplier1.json" -w "%{http_code}" \
+    -H "Authorization: Bearer $SUPPLIER_TOKEN" \
+    "$API_URL$API_PREFIX/orders/$Z_ORDER_ID/messages"
+)"
+
+if [[ "$Z_SUPPLIER_TICK_HTTP" != "200" ]]; then
+  cat "$LOG_DIR/z-thread-supplier1.json"
+  fail "Supplier tick-state read failed. HTTP $Z_SUPPLIER_TICK_HTTP"
+fi
+
+if ! grep -qE '"body"[[:space:]]*:[[:space:]]*"F2 smoke: supplier answers"[^}]*"isOwn"[[:space:]]*:[[:space:]]*true[^}]*"delivered"[[:space:]]*:[[:space:]]*false' "$LOG_DIR/z-thread-supplier1.json"; then
+  cat "$LOG_DIR/z-thread-supplier1.json"
+  fail "Supplier's reply should hold a single sent tick until the transporter pulls the thread."
+fi
+
 echo "✓ Supplier reply unread for buyer; mark-read resets the cursor"
 
 echo
@@ -5969,7 +5988,52 @@ if ! grep -q '"unreadCount"[[:space:]]*:[[:space:]]*[1-9]' "$LOG_DIR/z-thread-bu
   fail "Driver's message should be unread for the buyer."
 fi
 
+# F2d tick sweep — every participant has now touched the thread:
+#  * the supplier's reply is delivered AND read (the buyer read it in Z3;
+#    the transporter's reply above advanced their read cursor), so its
+#    sender sees the blue double tick;
+#  * the buyer's opener is read by both counterparts (both replied);
+#  * the driver's own message is delivered-but-not-read — nobody has
+#    re-read the thread since it landed: the grey double-tick state.
+Z_SUPPLIER_FINAL_HTTP="$(
+  curl -sS -o "$LOG_DIR/z-thread-supplier2.json" -w "%{http_code}" \
+    -H "Authorization: Bearer $SUPPLIER_TOKEN" \
+    "$API_URL$API_PREFIX/orders/$Z_ORDER_ID/messages"
+)"
+
+if [[ "$Z_SUPPLIER_FINAL_HTTP" != "200" ]]; then
+  cat "$LOG_DIR/z-thread-supplier2.json"
+  fail "Supplier tick sweep read failed. HTTP $Z_SUPPLIER_FINAL_HTTP"
+fi
+
+if ! grep -qE '"body"[[:space:]]*:[[:space:]]*"F2 smoke: supplier answers"[^}]*"isOwn"[[:space:]]*:[[:space:]]*true[^}]*"delivered"[[:space:]]*:[[:space:]]*true[^}]*"read"[[:space:]]*:[[:space:]]*true' "$LOG_DIR/z-thread-supplier2.json"; then
+  cat "$LOG_DIR/z-thread-supplier2.json"
+  fail "Supplier's reply should show delivered + read ticks once everyone pulled the thread."
+fi
+
+if ! grep -qE '"body"[[:space:]]*:[[:space:]]*"F2 smoke: buyer opens the thread"[^}]*"isOwn"[[:space:]]*:[[:space:]]*true[^}]*"delivered"[[:space:]]*:[[:space:]]*true[^}]*"read"[[:space:]]*:[[:space:]]*true' "$LOG_DIR/z-thread-buyer4.json"; then
+  cat "$LOG_DIR/z-thread-buyer4.json"
+  fail "Buyer's opener should show delivered + read ticks for its sender."
+fi
+
+Z_DRIVER_FINAL_HTTP="$(
+  curl -sS -o "$LOG_DIR/z-thread-driver2.json" -w "%{http_code}" \
+    -H "Authorization: Bearer $M_TOKEN" \
+    "$API_URL$API_PREFIX/orders/$Z_ORDER_ID/messages"
+)"
+
+if [[ "$Z_DRIVER_FINAL_HTTP" != "200" ]]; then
+  cat "$LOG_DIR/z-thread-driver2.json"
+  fail "Transporter tick sweep read failed. HTTP $Z_DRIVER_FINAL_HTTP"
+fi
+
+if ! grep -qE '"body"[[:space:]]*:[[:space:]]*"F2 smoke: driver is on the way"[^}]*"isOwn"[[:space:]]*:[[:space:]]*true[^}]*"delivered"[[:space:]]*:[[:space:]]*true[^}]*"read"[[:space:]]*:[[:space:]]*false' "$LOG_DIR/z-thread-driver2.json"; then
+  cat "$LOG_DIR/z-thread-driver2.json"
+  fail "Driver's message should be delivered but not yet read by the buyer."
+fi
+
 echo "✓ Transporter reads and posts; buyer sees the driver's message"
+echo "✓ Ticks: supplier reply delivered+read; driver message delivered-unread"
 
 echo
 echo "[Z5/9] Foreign buyer and anonymous callers get flat 404/401..."

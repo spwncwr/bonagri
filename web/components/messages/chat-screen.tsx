@@ -10,7 +10,13 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeftIcon, ChatIcon, SendIcon } from "../mobile/icons";
+import {
+  ArrowLeftIcon,
+  ChatIcon,
+  CheckIcon,
+  DoubleCheckIcon,
+  SendIcon,
+} from "../mobile/icons";
 import { authHeaders, fetchCurrentUser, type UserRole } from "../../lib/auth";
 
 const API_BASE_URL =
@@ -28,6 +34,11 @@ type ThreadMessage = {
   senderId: string;
   senderName: string;
   isOwn: boolean;
+  // F2d: WhatsApp-style state — delivered once every counterpart's client
+  // pulled the thread at/after the message, read once their read cursor
+  // passed it. Only ever true for the viewer's own messages.
+  delivered: boolean;
+  read: boolean;
 };
 
 type ThreadPayload = {
@@ -94,6 +105,36 @@ function timeLabel(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// F2d: WhatsApp-style state ticks on the sender's own bubbles — a lone
+// check until every counterpart device has pulled the thread (delivered),
+// the pair once delivered, the pair in WhatsApp's read blue once read.
+// Decorative: the timestamp next to them stays the accessible text.
+function MessageTicks({
+  delivered,
+  read,
+}: {
+  delivered: boolean;
+  read: boolean;
+}) {
+  if (!delivered) {
+    return <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.4} />;
+  }
+  if (!read) {
+    return (
+      <DoubleCheckIcon
+        className="h-3.5 w-3.5 text-white/90"
+        strokeWidth={2.4}
+      />
+    );
+  }
+  return (
+    <DoubleCheckIcon
+      className="h-3.5 w-3.5 text-[#53bdeb]"
+      strokeWidth={2.4}
+    />
+  );
 }
 
 export function ChatScreen({ orderId }: { orderId: string }) {
@@ -352,10 +393,16 @@ export function ChatScreen({ orderId }: { orderId: string }) {
                       {message.body}
                     </p>
                     <p
-                      className={`mt-0.5 text-right text-[10px] tabular-nums ${
+                      className={`mt-0.5 flex items-center justify-end gap-1 text-[10px] tabular-nums ${
                         message.isOwn ? "text-white/70" : "text-[#8a948b]"
                       }`}
                     >
+                      {message.isOwn ? (
+                        <MessageTicks
+                          delivered={message.delivered}
+                          read={message.read}
+                        />
+                      ) : null}
                       {timeLabel(message.createdAt)}
                     </p>
                   </div>

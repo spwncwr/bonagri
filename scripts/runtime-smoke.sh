@@ -5653,7 +5653,7 @@ echo "========================================"
 # reason. Admin is re-minted via admin_login in Z6.
 
 echo
-echo "[Z1/8] Fresh order driven to OUT_FOR_DELIVERY with a claimed job..."
+echo "[Z1/9] Fresh order driven to OUT_FOR_DELIVERY with a claimed job..."
 
 Z_BUYER_LOGIN_HTTP="$(
   curl -sS -o "$LOG_DIR/z-buyer-login.json" -w "%{http_code}" \
@@ -5794,7 +5794,7 @@ fi
 echo "✓ Order OUT_FOR_DELIVERY with the transporter claimed"
 
 echo
-echo "[Z2/8] Buyer posts the opening message; supplier sees it unread..."
+echo "[Z2/9] Buyer posts the opening message; supplier sees it unread..."
 
 Z_BUYER_SEND_HTTP="$(
   curl -sS -o "$LOG_DIR/z-buyer-send.json" -w "%{http_code}" \
@@ -5849,7 +5849,7 @@ fi
 echo "✓ Buyer's message visible; supplier sees it unread"
 
 echo
-echo "[Z3/8] Supplier replies; buyer marks the thread read..."
+echo "[Z3/9] Supplier replies; buyer marks the thread read..."
 
 Z_SUPPLIER_SEND_HTTP="$(
   curl -sS -o "$LOG_DIR/z-supplier-send.json" -w "%{http_code}" \
@@ -5917,7 +5917,7 @@ fi
 echo "✓ Supplier reply unread for buyer; mark-read resets the cursor"
 
 echo
-echo "[Z4/8] Assigned transporter joins during OUT_FOR_DELIVERY..."
+echo "[Z4/9] Assigned transporter joins during OUT_FOR_DELIVERY..."
 
 Z_DRIVER_THREAD_HTTP="$(
   curl -sS -o "$LOG_DIR/z-thread-driver.json" -w "%{http_code}" \
@@ -5972,7 +5972,7 @@ fi
 echo "✓ Transporter reads and posts; buyer sees the driver's message"
 
 echo
-echo "[Z5/8] Foreign buyer and anonymous callers get flat 404/401..."
+echo "[Z5/9] Foreign buyer and anonymous callers get flat 404/401..."
 
 # Y_FOREIGN_TOKEN was minted back in section Y — re-login so this step
 # cannot fail on a stale 15-minute access token.
@@ -6056,7 +6056,7 @@ fi
 echo "✓ Foreign buyer 404 (no leak, no write); anonymous 401"
 
 echo
-echo "[Z6/8] Admin reads any thread but cannot post..."
+echo "[Z6/9] Admin reads any thread but cannot post..."
 
 ADMIN_TOKEN="$(admin_login "$ADMIN_E2E_EMAIL" "$ADMIN_E2E_PASSWORD")"
 
@@ -6101,7 +6101,7 @@ fi
 echo "✓ Admin reads as observer; admin send 403"
 
 echo
-echo "[Z7/8] Bulk unread feed: buyer badge yes, admin none..."
+echo "[Z7/9] Bulk unread feed: buyer badge yes, admin none..."
 
 Z_BULK_BUYER_HTTP="$(
   curl -sS -o "$LOG_DIR/z-bulk-buyer.json" -w "%{http_code}" \
@@ -6138,7 +6138,7 @@ fi
 echo "✓ Bulk feed: buyer counts this order, admin gets an empty map"
 
 echo
-echo "[Z8/8] Send bucket caps at 30/min; reads stay open..."
+echo "[Z8/9] Send bucket caps at 30/min; reads stay open..."
 
 # 32 sends against a 30/min bucket: even on a freshly reset window the
 # last two must 429, so the assertion cannot depend on earlier sends
@@ -6183,6 +6183,22 @@ if [[ "$Z_FINAL_READ_HTTP" != "200" ]]; then
 fi
 
 echo "✓ Send bucket 429s under burst; reads unaffected"
+
+echo
+echo "[Z9/9] The dedicated chat screen route serves..."
+
+# F2c: /orders/[id]/chat is a client-guarded page, so the server answers
+# with the route's shell (200) — a 404 here means the page file is gone.
+Z_CHAT_CODE="$(
+  curl -sS -m 90 -o /dev/null -w "%{http_code}" \
+    "$WEB_URL/orders/$Z_ORDER_ID/chat"
+)"
+
+if [[ "$Z_CHAT_CODE" != "200" ]]; then
+  fail "Web route /orders/$Z_ORDER_ID/chat returned HTTP $Z_CHAT_CODE"
+fi
+
+echo "✓ Web route /orders/<id>/chat -> 200"
 
 echo
 echo "✓ ORDER MESSAGING FLOW (F2) ACCEPTANCE PASSED"

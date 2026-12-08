@@ -54,6 +54,7 @@ record actuals in §3).
 | C2 | Product screen buy-now → checkout delivery | 2026-12-06 | done (10d9f0e, 2026-12-06) |
 | F2b | Buyer My Orders unread badges (F2 follow-up) | 2026-12-08 | done (bda8001, 2026-12-08) |
 | F2c | Dedicated order chat screen (F2 follow-up) | 2026-12-08 | done (0d42593, 2026-12-08) |
+| F2d | Chat room restyle + delivery/read ticks (F2 follow-up) | 2026-12-08 | done (978ba2d, 2026-12-08) |
 
 Update the Status column (`pending` → `in progress` → `done (commit, date)`) as
 work proceeds; a phase that stalls goes back to `pending` with a note in §3.
@@ -940,10 +941,81 @@ baseline warnings) · web test **143** (+3) · smoke ✅ full run green
 
 ---
 
+### F2d — Chat room restyle + delivery/read ticks (F2 follow-up)
+**Status**: done (978ba2d, 2026-12-08)
+**Shipped**:
+- Visual restyle of `web/components/messages/chat-screen.tsx` (`1d2a525`,
+  reviewed first): WhatsApp-style room — gradient emerald header avatar
+  with a live-refresh pill, message-run grouping (avatar, sender name and
+  pointed corner only on a run's first bubble), frosted date separators,
+  soft-shadow bubbles on a tinted background, icon-only circular send
+  button with an accessible name; every glyph from the shared Hugeicons
+  set (no inline SVG left in the screen).
+- F2d ticks (`978ba2d`): new `OrderThreadRead.lastFetchedAt` column
+  (migration `20261208132201_add_thread_last_fetched_at`, generated client
+  committed) — pulling the thread is the delivery signal. `GET /messages`
+  advances the caller's delivery cursor (a bare poll seeds an **epoch**
+  read row, so it can never fake a read) and computes per-message
+  `delivered`/`read` against the OTHER participants: delivered = every
+  counterpart's client pulled the thread at/after the message (open-room
+  poll **or** the 30s bulk badge feed), read = every counterpart's
+  `lastReadAt` passed it. Admin observers get no tick state at all.
+- Ticks UI: own bubbles render ✓ → ✓✓ (white) → ✓✓ in WhatsApp read blue
+  `#53bdeb` beside the timestamp; incoming bubbles stay tickless; the
+  timestamp remains the accessible text (ticks are `aria-hidden`).
+- Tests: api **551 → 558** (+7: tick matrix incl. the missing-cursor and
+  admin cases, epoch-seed fetch semantics, bulk-feed delivery advance);
+  web **143 → 145** (+1 restyle a11y/grouping contract, +1 tick contract).
+- Smoke: Z3 now pins the single-tick state (transporter hasn't pulled the
+  thread yet); Z4 sweeps all three states — supplier reply
+  **delivered+read**, buyer opener **delivered+read**, driver message
+  **delivered-unread** (the grey double).
+**Deviations from plan**: plan §F2 listed read receipts as explicitly out
+of scope; the user called them in as F2d ("message evidences … like
+WhatsApp"). Built on the existing per-participant cursor — still
+polling-only, still no per-message state.
+**Gates**: api build ✓ · api lint ✓ (4 pre-existing mail warnings) · api
+test **558** (+7) · web build ✓ · web lint ✓ (0 errors, 17 baseline
+warnings) · web test **145** (+2) · smoke ✅ full run exit 0 (2026-12-08,
+Z3/Z4 tick assertions green).
+**Live journey** (local stack, two tabs):
+- Buyer's room showed a lone ✓ on both own messages → the supplier opened
+  the same thread in a second tab → within one 4s poll both flipped to
+  the blue double tick (their pull + the room's auto mark-read); the
+  supplier's own messages read blue from the buyer's earlier read;
+  incoming rows stayed tickless — **0 console errors** on both tabs.
+- A direct curl against the live API confirmed the raw payload carries
+  `delivered`/`read` per message before any UI work.
+**Residue / follow-ups**:
+- While a counterpart keeps the room open, delivered → read collapses
+  quickly (F2's auto-read on open *is* the read signal by design); the
+  grey delivered-unread state shows when they are away — the smoke pins
+  it deterministically.
+- "All participants" semantics: a transporter assigned after a message
+  joins its tick set retroactively — their first open flips that history
+  at once.
+- Header affordances approved as the next step (F2e): a "Report a
+  problem" entry into the existing dispute flow, and a "View shop" chip
+  to `/shops/[id]` (needs one field on the thread payload).
+
+---
+
 ## 4. Running notes
 
 Cross-phase observations (baseline drift, decisions confirmed mid-flight,
 environment issues). Newest first.
+
+- 2026-12-08 — F2d done (`978ba2d`, restyle `1d2a525`); baselines api
+  **551 → 558** (+7 messages tick tests), web **143 → 145** (+2). One
+  migration (`20261208132201_add_thread_last_fetched_at`; the committed
+  generated client was regenerated with an explicit `prisma generate` —
+  `migrate dev` alone did not refresh it). Read receipts, explicitly out
+  of F2, came in on an explicit user call: delivered = every counterpart
+  pulled the thread (room poll or bulk feed), read = every counterpart's
+  read cursor passed it — both derived from the existing per-participant
+  row, so no per-message state and no realtime infra. Full smoke exit 0
+  with the new Z3/Z4 tick assertions; a live two-tab demo flipped ✓ →
+  ✓✓ blue with 0 console errors. No API route, CORS or security changes.
 
 - 2026-12-08 — F2c done (`0d42593`); baselines api **551** (unchanged), web
   **140 → 143** (+3 order-messaging contract tests). The inline `OrderThread`

@@ -332,7 +332,7 @@ E2E_RESET_CAPTURE_FILE="$RESET_CAPTURE_FILE" \
 npm run start:dev >"$LOG_DIR/api.log" 2>&1 &
 API_PID=$!
 
-for i in {1..120}; do
+for i in {1..240}; do
   if curl -sS "$API_URL$API_PREFIX/categories" >/dev/null 2>&1; then
     echo "✓ API responding"
     break
@@ -345,10 +345,11 @@ for i in {1..120}; do
 
   sleep 1
 
-  # 120s, not 60s: a cold nest --watch compile took 71s (F2, 2026-11-19) and
-  # again >60s (F3, 2026-11-20) after heavy gates — a false "did not become
+  # 240s, not 60s: a cold nest --watch compile took 71s (F2, 2026-11-19),
+  # again >60s (F3, 2026-11-20) after heavy gates, and again >120s on
+  # 2026-12-08 while the machine ran at load ~400 — a false "did not become
   # ready" that a quiet rerun does not reproduce.
-  if [[ "$i" == "120" ]]; then
+  if [[ "$i" == "240" ]]; then
     cat "$LOG_DIR/api.log"
     fail "API did not become ready."
   fi

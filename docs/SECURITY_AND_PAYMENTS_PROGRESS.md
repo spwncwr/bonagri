@@ -53,6 +53,7 @@ record actuals in §3).
 | F3 | Payment-after-acceptance timing (optional) | 2026-11-24 | done (4bea579, 2026-11-24) |
 | C2 | Product screen buy-now → checkout delivery | 2026-12-06 | done (10d9f0e, 2026-12-06) |
 | F2b | Buyer My Orders unread badges (F2 follow-up) | 2026-12-08 | done (bda8001, 2026-12-08) |
+| F2c | Dedicated order chat screen (F2 follow-up) | 2026-12-08 | done (0d42593, 2026-12-08) |
 
 Update the Status column (`pending` → `in progress` → `done (commit, date)`) as
 work proceeds; a phase that stalls goes back to `pending` with a note in §3.
@@ -885,12 +886,72 @@ baseline warnings) · web test **140** (+2) · smoke ✅ full run green
   timestamp sat ~2h "ahead" of the API's UTC writes and read as permanently
   unread (badge never cleared) — data-only, not a product bug.
 
+### F2c — Dedicated order chat screen (F2 follow-up)
+**Status**: done (0d42593, 2026-12-08)
+**Shipped**:
+- `web/components/messages/chat-screen.tsx` (new): the full-screen chat
+  room — back arrow (history-aware, with a role-home fallback for cold
+  deep links), counterpart avatar + name header with the order number
+  underneath, date separators (Today/Yesterday/date), per-sender avatars,
+  emerald/white bubbles with timestamps, a fixed composer bar, and the
+  admin read-only notice. Same polling contract as the panel it replaces
+  (4s tick, the three F2 routes only, self-clearing unread cursor,
+  text-only 2000-char body).
+- `web/components/messages/chat-link.tsx` (new): the single
+  "Messages (n)" entry point every order surface renders, so wording and
+  badge never drift between them.
+- `web/app/orders/[id]/chat/page.tsx` (new): the route, AuthGuard-wrapped
+  — buyer, supplier, agro dealer and transporter all land here; admin is
+  read-only inside the room itself.
+- Rewired call sites: buyer My Orders cards, buyer order detail (its
+  Messages section), supplier order queue, transporter detail sheet — all
+  four now link instead of embedding the panel;
+  `components/messages/order-thread.tsx` **deleted** (fully replaced).
+- `web/tests/order-messaging.test.mjs`: rewritten to the new contract —
+  the poll/send/read-only contracts now assert the chat screen, plus new
+  assertions for the guarded route, the shared link, and that **no**
+  surface still references `OrderThread`.
+**Deviations from plan**: none — the user chose the dedicated chat page
+over the full-screen overlay and the inline-restyle options.
+**Gates**: api build ✓ · api lint ✓ (4 pre-existing mail warnings) · api test
+**551** (unchanged — web-only change) · web build ✓ · web lint ✓ (0 errors, 17
+baseline warnings) · web test **143** (+3) · smoke ✅ full run green
+(2026-12-08, incl. the new **Z9** chat-route check).
+**Live journey** (local stack, buyer account — partly user-driven):
+- My Orders badge `Messages 2` → click → `/orders/<id>/chat` opened the
+  room: TODAY separator, "BF" avatars, supplier bubbles with timestamps,
+  header with back arrow + `BON-20261124-197195`, fixed composer —
+  **0 console errors**.
+- A message was sent live through the composer and rendered as a
+  right-aligned emerald bubble; opening the room posted `messages/read`
+  and the list badge cleared on the next feed tick (DB cursor verified
+  ahead of the last message); back returned to My Orders — **0 console
+  errors** throughout.
+- The user also opened a second order's chat unaided (`aa0f02b0…` → 200) —
+  deep links and the cold-start back fallback hold.
+**Residue / follow-ups**:
+- The F2 open items stand unchanged (no pre-order chat, no aggregated
+  inbox, dispute screens don't embed the room, polling-only MVP) — the
+  screen changes where the thread lives, not what it is.
+- Header counterpart names derive from messages already in the thread; an
+  empty thread shows the order number + a chat glyph instead.
+- Back uses history when the tab has internal entries; a cold deep link
+  falls back to the viewer's role home (`ROLE_HOME`), defaulting to `/`.
+
 ---
 
 ## 4. Running notes
 
 Cross-phase observations (baseline drift, decisions confirmed mid-flight,
 environment issues). Newest first.
+
+- 2026-12-08 — F2c done (`0d42593`); baselines api **551** (unchanged), web
+  **140 → 143** (+3 order-messaging contract tests). The inline `OrderThread`
+  panel was replaced by a dedicated chat screen (`/orders/[id]/chat`) behind
+  a shared `ChatLink` on all four surfaces; the smoke gained **Z9** (chat
+  route → 200) and passed end-to-end on its first run. The live walkthrough
+  was user-driven — badge → room → send → back ran with 0 console errors.
+  No API changes.
 
 - 2026-12-08 — C2 smoke resolved + F2b done (`bda8001`); baselines api
   **551** (unchanged), web **138 → 140** (+2 order-messaging contract tests).

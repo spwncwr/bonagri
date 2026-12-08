@@ -513,4 +513,47 @@ describe("MessagesService (F2)", () => {
       });
     });
   });
+
+  // F2e: the thread payload carries the single supplier behind the order so
+  // the chat header can link its storefront — zero or several suppliers
+  // means there is no unambiguous shop and the chip is withheld.
+  describe("shop link on the thread payload (F2e)", () => {
+    it("exposes the sole supplier's id for a single-supplier order", async () => {
+      const { service, prisma } = makeService();
+      primeHappyPath(prisma);
+
+      const result = await service.listMessages("order-1", BUYER);
+
+      expect(result.supplierId).toBe("sup-1");
+    });
+
+    it("withholds the chip for a shared multi-supplier order", async () => {
+      const { service, prisma } = makeService();
+      primeHappyPath(prisma);
+      prisma.order.findUnique.mockResolvedValue({
+        ...ORDER,
+        items: [
+          { product: { supplierId: "sup-1" } },
+          { product: { supplierId: "sup-2" } },
+        ],
+      });
+      prisma.supplierProfile.findMany.mockResolvedValue([
+        { userId: "sup-user-1" },
+        { userId: "sup-user-2" },
+      ]);
+
+      const result = await service.listMessages("order-1", BUYER);
+
+      expect(result.supplierId).toBeNull();
+    });
+
+    it("gives an admin observer no shop link either", async () => {
+      const { service, prisma } = makeService();
+      primeHappyPath(prisma);
+
+      const result = await service.listMessages("order-1", ADMIN);
+
+      expect(result.supplierId).toBeNull();
+    });
+  });
 });

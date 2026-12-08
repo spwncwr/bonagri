@@ -24,6 +24,7 @@ import {
   CheckCheckIcon as DoubleCheckGlyph,
   ChevronRightIcon as ChevronRightGlyph,
   Compass01Icon as CompassGlyph,
+  Flag02Icon as FlagGlyph,
   Globe02Icon as GlobeGlyph,
   HelpCircleIcon as HelpGlyph,
   HistoryIcon as HistoryGlyph,
@@ -108,6 +109,7 @@ export const InfoIcon = wrap(InfoGlyph, "h-5 w-5");
 export const CallIcon = wrap(CallGlyph, "h-5 w-5");
 export const TranslateIcon = wrap(TranslateGlyph, "h-5 w-5");
 export const CompassIcon = wrap(CompassGlyph, "h-4 w-4");
+export const FlagIcon = wrap(FlagGlyph, "h-4 w-4");
 export const ExpandIcon = wrap(ExpandGlyph, "h-4 w-4");
 export const ShrinkIcon = wrap(ShrinkGlyph, "h-4 w-4");
 // Chat room glyphs: the message bubble (header fallback + empty state), the

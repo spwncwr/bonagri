@@ -87,6 +87,29 @@ test("own bubbles carry the WhatsApp-style delivery and read ticks", () => {
   assert.match(icons, /export const DoubleCheckIcon = wrap\(/);
 });
 
+test("the chat header bar offers the shop link and the dispute entry (F2e)", () => {
+  // the payload carries the order's single supplier (null when shared)
+  assert.match(chat, /supplierId: string \| null/);
+  // both affordances sit in a bar under the header, for participants only
+  // (the admin observer never sees them)
+  assert.match(chat, /thread && !thread\.readOnly \?/);
+  assert.match(chat, /import Link from "next\/link"/);
+  // → the storefront page, when there is exactly one supplier
+  assert.match(chat, /href=\{`\/shops\/\$\{thread\.supplierId\}`\}/);
+  assert.match(chat, /View shop/);
+  // → the existing dispute flow, deep-linked so the form opens straight
+  // away (the order page only flips its own state — no new dispute logic)
+  assert.match(chat, /href=\{`\/orders\/\$\{orderId\}\?report=1`\}/);
+  assert.match(chat, /Report a problem/);
+  assert.match(buyerDetail, /get\("report"\) === "1"/);
+  assert.match(buyerDetail, /setShowDisputeForm\(true\)/);
+  // both glyphs come from the shared set, no inline SVG
+  const iconImport = chat.match(/import \{([^}]*)\} from "\.\.\/mobile\/icons"/);
+  assert.ok(iconImport[1].includes("StoreIcon"), "missing StoreIcon");
+  assert.ok(iconImport[1].includes("FlagIcon"), "missing FlagIcon");
+  assert.match(icons, /export const FlagIcon = wrap\(/);
+});
+
 test("send waits for a non-empty trimmed body and reports failures inline", () => {
   assert.match(chat, /const body = draft\.trim\(\)/);
   assert.match(chat, /if \(!body \|\| sending\) return/);

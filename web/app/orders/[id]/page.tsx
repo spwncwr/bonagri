@@ -222,8 +222,15 @@ export default function OrderDetailPage() {
     let cancelled = false;
 
     void fetchCurrentUser().then((user) => {
-      if (!cancelled) {
-        setViewerRole(user?.role ?? null);
+      if (cancelled) return;
+      setViewerRole(user?.role ?? null);
+
+      // F2e: the chat header's "Report a problem" deep-links here with
+      // ?report=1 and opens the dispute form straight away (async path —
+      // only buyers on eligible orders ever render that form, so other
+      // viewers simply ignore the flag).
+      if (new URLSearchParams(window.location.search).get("report") === "1") {
+        setShowDisputeForm(true);
       }
     });
 

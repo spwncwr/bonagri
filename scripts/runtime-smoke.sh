@@ -5825,6 +5825,13 @@ if ! grep -q "F2 smoke: buyer opens the thread" "$LOG_DIR/z-thread-buyer1.json";
   fail "Buyer cannot see their own message in the thread."
 fi
 
+# F2e: a single-supplier order exposes its shop id so the chat header can
+# link the storefront (a shared order would send null instead).
+if ! grep -qE '"supplierId"[[:space:]]*:[[:space:]]*"[0-9a-f-]{36}"' "$LOG_DIR/z-thread-buyer1.json"; then
+  cat "$LOG_DIR/z-thread-buyer1.json"
+  fail "Single-supplier thread should carry the supplier's shop id."
+fi
+
 Z_SUPPLIER_THREAD_HTTP="$(
   curl -sS -o "$LOG_DIR/z-thread-supplier.json" -w "%{http_code}" \
     -H "Authorization: Bearer $SUPPLIER_TOKEN" \
@@ -6147,6 +6154,12 @@ fi
 if ! grep -q "F2 smoke: buyer opens the thread" "$LOG_DIR/z-thread-admin.json"; then
   cat "$LOG_DIR/z-thread-admin.json"
   fail "Admin cannot read the thread content."
+fi
+
+# F2e: the admin observer gets no shop chip either (payload field is null).
+if ! grep -qE '"supplierId"[[:space:]]*:[[:space:]]*null' "$LOG_DIR/z-thread-admin.json"; then
+  cat "$LOG_DIR/z-thread-admin.json"
+  fail "Admin thread payload should withhold the shop id."
 fi
 
 Z_ADMIN_SEND_HTTP="$(

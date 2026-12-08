@@ -10,12 +10,15 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   ArrowLeftIcon,
   ChatIcon,
   CheckIcon,
   DoubleCheckIcon,
+  FlagIcon,
   SendIcon,
+  StoreIcon,
 } from "../mobile/icons";
 import { authHeaders, fetchCurrentUser, type UserRole } from "../../lib/auth";
 
@@ -44,6 +47,9 @@ type ThreadMessage = {
 type ThreadPayload = {
   orderNumber: string;
   readOnly: boolean;
+  // F2e: the order's single supplier — powers the "View shop" chip in the
+  // header bar. Null for shared (multi-supplier) threads and for admins.
+  supplierId: string | null;
   unreadCount: number;
   messages: ThreadMessage[];
 };
@@ -303,6 +309,28 @@ export function ChatScreen({ orderId }: { orderId: string }) {
           Live
         </span>
       </header>
+
+      {/* ── F2e affordances: the storefront link and the dispute entry ── */}
+      {thread && !thread.readOnly ? (
+        <div className="flex items-center gap-2 border-b border-[#e3e8e1] bg-white px-3 pb-2.5 sm:px-4">
+          {thread.supplierId ? (
+            <Link
+              href={`/shops/${thread.supplierId}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#cfe3d4] bg-[#eef6f0] px-3 py-1 text-xs font-semibold text-[#17633a] transition hover:bg-[#e2f0e7] active:scale-95"
+            >
+              <StoreIcon className="h-4 w-4" strokeWidth={2} />
+              View shop
+            </Link>
+          ) : null}
+          <Link
+            href={`/orders/${orderId}?report=1`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#e3e8e1] bg-[#f4f6f2] px-3 py-1 text-xs font-semibold text-[#7b867d] transition hover:bg-[#e9ede7] active:scale-95"
+          >
+            <FlagIcon className="h-4 w-4" strokeWidth={2} />
+            Report a problem
+          </Link>
+        </div>
+      ) : null}
 
       {/* ── Message list: date separators + WhatsApp-style grouped bubbles ── */}
       <main

@@ -17,12 +17,15 @@ export type MessageActor = {
 
 // Resolved once per request: the order's number, every participant's user id
 // (for ping fan-out), whether the caller is a read-only observer (admin),
-// and the caller's display name for their own outgoing rows.
+// the caller's display name for their own outgoing rows, and the DISTINCT
+// supplier ids behind the order (F2e — exactly one powers the "View shop"
+// chip in the chat header; zero or several means no unambiguous shop).
 type ThreadAccess = {
   orderNumber: string;
   participantIds: Set<string>;
   readOnly: boolean;
   senderName: string;
+  supplierIds: string[];
 };
 
 // F2: order-scoped messaging — one thread per order, polling-only MVP.
@@ -104,6 +107,10 @@ export class MessagesService {
     return {
       orderNumber: access.orderNumber,
       readOnly: access.readOnly,
+      // F2e: one supplier = an unambiguous storefront link; a shared
+      // (multi-supplier) thread has no single shop to show.
+      supplierId:
+        access.supplierIds.length === 1 ? access.supplierIds[0] : null,
       unreadCount: await this.countUnread(orderId, actor.id),
       messages: messages
         .slice()
@@ -323,6 +330,7 @@ export class MessagesService {
         participantIds: new Set(),
         readOnly: true,
         senderName: "",
+        supplierIds: [],
       };
     }
 
@@ -359,6 +367,7 @@ export class MessagesService {
       orderNumber: order.orderNumber,
       participantIds,
       readOnly: false,
+      supplierIds,
       senderName: (await this.resolveDisplayNames([actor.id]))[actor.id] ??
         "Someone",
     };

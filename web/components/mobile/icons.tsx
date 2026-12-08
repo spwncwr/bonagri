@@ -18,6 +18,7 @@ import {
   BoxIcon as BoxGlyph,
   Call02Icon as CallGlyph,
   Camera01Icon as CameraGlyph,
+  Chat01Icon as ChatGlyph,
   Cancel01Icon as CloseGlyph,
   CheckIcon as CheckGlyph,
   ChevronRightIcon as ChevronRightGlyph,
@@ -36,6 +37,7 @@ import {
   Moon02Icon as MoonGlyph,
   PlusIcon as PlusGlyph,
   Search01Icon as SearchGlyph,
+  Sent02Icon as SentGlyph,
   Settings01Icon as SettingsGlyph,
   ShieldIcon as ShieldGlyph,
   ShoppingBasket01Icon as BasketGlyph,
@@ -107,3 +109,7 @@ export const TranslateIcon = wrap(TranslateGlyph, "h-5 w-5");
 export const CompassIcon = wrap(CompassGlyph, "h-4 w-4");
 export const ExpandIcon = wrap(ExpandGlyph, "h-4 w-4");
 export const ShrinkIcon = wrap(ShrinkGlyph, "h-4 w-4");
+// Chat room glyphs: the message bubble (header fallback + empty state) and
+// the send plane on the composer.
+export const ChatIcon = wrap(ChatGlyph, "h-5 w-5");
+export const SendIcon = wrap(SentGlyph, "h-4 w-4");

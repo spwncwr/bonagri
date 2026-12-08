@@ -8,6 +8,7 @@ const read = (relative) =>
 
 const chat = read("../components/messages/chat-screen.tsx");
 const chatLink = read("../components/messages/chat-link.tsx");
+const icons = read("../components/mobile/icons.tsx");
 const chatPage = read("../app/orders/[id]/chat/page.tsx");
 const unreads = read("../components/messages/use-message-unreads.ts");
 const buyerDetail = read("../app/orders/[id]/page.tsx");
@@ -48,6 +49,22 @@ test("the chat screen is a full-screen room with a back arrow and dates", () => 
   // date separators + counterparty avatars are what make it a chat room
   assert.match(chat, /dayLabel\(/);
   assert.match(chat, /initials\(/);
+});
+
+test("the restyled room keeps an accessible, icon-driven composer", () => {
+  // the send control is icon-only, so its label carries the accessible name
+  assert.match(chat, /aria-label=\{sending \? "Sending" : "Send"\}/);
+  // every glyph comes from the shared Hugeicons set, not inline SVG
+  assert.match(
+    chat,
+    /import \{ ArrowLeftIcon, ChatIcon, SendIcon \} from "\.\.\/mobile\/icons"/,
+  );
+  assert.match(icons, /export const ChatIcon = wrap\(/);
+  assert.match(icons, /export const SendIcon = wrap\(/);
+  assert.doesNotMatch(chat, /<svg/);
+  // WhatsApp-style grouping: one avatar + sender name per run of messages
+  assert.match(chat, /const startsGroup =/);
+  assert.match(chat, /!message\.isOwn && startsGroup/);
 });
 
 test("send waits for a non-empty trimmed body and reports failures inline", () => {

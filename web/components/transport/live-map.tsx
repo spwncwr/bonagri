@@ -20,6 +20,9 @@ type Props = {
   trail: MapPoint[];
   // Bump this number to re-fit the camera to the route and current position.
   focusKey?: number;
+  // Label on the courier marker — the transporter's own screen says "Your
+  // position"; the buyer's order map points at the driver instead.
+  courierTitle?: string;
   // Chrome overlaying the map: the mobile sheet covers the lower part of the
   // screen, a desktop panel covers nothing. Defaults keep the tracking
   // overlay's original framing.
@@ -126,6 +129,7 @@ export default function LiveMap({
   topInsetPx = 96,
   bottomInsetRatio = 0.63,
   onRouteStats,
+  courierTitle = "Your position",
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -381,14 +385,14 @@ export default function LiveMap({
     if (!courierRef.current) {
       courierRef.current = L.marker(toLatLng(courier), {
         icon: courierIcon(L),
-        title: "Your position",
+        title: courierTitle,
         keyboard: false,
         zIndexOffset: 500,
       }).addTo(map);
     } else {
       courierRef.current.setLatLng(toLatLng(courier));
     }
-  }, [ready, courier]);
+  }, [ready, courier, courierTitle]);
 
   useEffect(() => {
     const map = mapRef.current;

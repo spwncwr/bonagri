@@ -267,9 +267,13 @@ export class CheckpointsService {
   }
 
   // Append-only read: ordered ledger for the order's counterparties.
+  // `since` (ISO 8601) filters to rows recorded after it — the buyer map
+  // polls incrementally instead of re-reading the whole trail. Validated
+  // here (flag, never silently drop) so the controller stays thin.
   async listCheckpoints(
     deliveryId: string,
     actor: { id: string; role: string },
+    options?: { since?: string },
   ) {
     const { delivery, order, supplier } = await this.loadDelivery(deliveryId);
 
@@ -292,8 +296,17 @@ export class CheckpointsService {
       throw new NotFoundException("Delivery not found");
     }
 
+    let recordedAt: { gt: Date } | undefined;
+    if (options?.since) {
+      const parsed = new Date(options.since);
+      if (Number.isNaN(parsed.getTime())) {
+        throw new BadRequestException("since must be an ISO 8601 timestamp");
+      }
+      recordedAt = { gt: parsed };
+    }
+
     return this.prisma.deliveryCheckpoint.findMany({
-      where: { deliveryId },
+      where: { deliveryId, ...(recordedAt ? { recordedAt } : {}) },
       orderBy: { recordedAt: "asc" },
       select: CHECKPOINT_SELECT,
     });

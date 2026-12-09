@@ -150,6 +150,19 @@ function TrackingTimeline({ status }: { status: Delivery["status"] }) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   Live evidence pings — the overlay streams GPS fixes into the checkpoint
+   ledger so the trail survives a reload and the buyer's order map can follow
+   the run. Throttled hard: never one row per GPS tick.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+// A fix only records after real movement; a short floor stops bursts.
+const PING_MIN_DISTANCE_M = 100;
+const PING_MIN_INTERVAL_MS = 3_000;
+// Stop-and-go town legs still get a row once a minute when they crawl.
+const PING_SLOW_INTERVAL_MS = 60_000;
+const PING_SLOW_DISTANCE_M = 30;
+
+/* ═══════════════════════════════════════════════════════════════════════════
    Location Tracking screen
    ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -211,6 +224,20 @@ export default function LocationTracking({
     undefined,
   );
   const lastTrailPoint = useRef<MapPoint | null>(null);
+  // Live-ping bookkeeping: the geolocation callback closes over the first
+  // render, so it reads the current delivery phase through this ref.
+  const pingContextRef = useRef<{
+    deliveryId: string;
+    status: Delivery["status"];
+  } | null>(null);
+  const lastPingRef = useRef<{ point: MapPoint; at: number } | null>(null);
+
+  useEffect(() => {
+    pingContextRef.current = {
+      deliveryId: delivery.id,
+      status: delivery.status,
+    };
+  }, [delivery.id, delivery.status]);
 
   // Keyless hand-off to the device's own navigation app: the buyer's
   // confirmed pin when the address has one, the readable address otherwise.
@@ -278,6 +305,49 @@ export default function LocationTracking({
       return () => window.clearTimeout(timer);
     }
 
+    // Streamed evidence: one ledger row per meaningful move, so the trail
+    // survives a reload and the buyer's order map can follow the run.
+    // Fire-and-forget — a dropped ping only shortens the trail.
+    const postLivePing = (point: MapPoint, accuracyM: number | null) => {
+      const context = pingContextRef.current;
+      if (!context) return;
+      if (context.status === "DELIVERED" || context.status === "FAILED") {
+        return;
+      }
+
+      const previous = lastPingRef.current;
+      const now = Date.now();
+      if (previous) {
+        const moved = distanceMeters(previous.point, point);
+        const elapsed = now - previous.at;
+        const due =
+          (moved >= PING_MIN_DISTANCE_M && elapsed >= PING_MIN_INTERVAL_MS) ||
+          (elapsed >= PING_SLOW_INTERVAL_MS && moved >= PING_SLOW_DISTANCE_M);
+        if (!due) return;
+      }
+      lastPingRef.current = { point, at: now };
+
+      void fetch(
+        `${API_BASE_URL}/api/deliveries/${context.deliveryId}/checkpoints`,
+        {
+          method: "POST",
+          headers: { ...authHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "IN_TRANSIT",
+            lat: point.lat,
+            lng: point.lng,
+            ...(accuracyM != null && Number.isFinite(accuracyM)
+              ? { accuracyM }
+              : {}),
+            clientAt: new Date().toISOString(),
+            note: "Live tracking ping",
+          }),
+        },
+      ).catch(() => {
+        // Offline or unauthenticated: the on-screen map keeps running.
+      });
+    };
+
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
         const point = {
@@ -292,6 +362,8 @@ export default function LocationTracking({
           lastTrailPoint.current = point;
           setLiveTrail((trail) => [...trail.slice(-299), point]);
         }
+
+        postLivePing(point, position.coords.accuracy);
       },
       (error) => {
         setGeo(

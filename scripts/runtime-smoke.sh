@@ -6638,6 +6638,55 @@ if any("actorUserId" in row for row in rows):
 print("✓ Buyer reads the full {}-row ledger (ordered, no actor ids)".format(len(rows)))
 PYJSON
 
+# F2h: the buyer map's incremental poll. `since` narrows the read to rows
+# recorded after it; a malformed value is rejected, never silently full.
+N_SINCE_ALL_HTTP="$(
+  curl -sS -o "$LOG_DIR/n-since-all.json" -w "%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$API_URL$API_PREFIX/deliveries/$N_DELIVERY_ID/checkpoints?since=1970-01-01T00:00:00.000Z"
+)"
+
+if [[ "$N_SINCE_ALL_HTTP" != "200" ]]; then
+  cat "$LOG_DIR/n-since-all.json"
+  fail "since=epoch ledger read must 200. HTTP $N_SINCE_ALL_HTTP"
+fi
+
+N_SINCE_NONE_HTTP="$(
+  curl -sS -o "$LOG_DIR/n-since-none.json" -w "%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$API_URL$API_PREFIX/deliveries/$N_DELIVERY_ID/checkpoints?since=2999-01-01T00:00:00.000Z"
+)"
+
+if [[ "$N_SINCE_NONE_HTTP" != "200" ]]; then
+  cat "$LOG_DIR/n-since-none.json"
+  fail "since=future ledger read must 200. HTTP $N_SINCE_NONE_HTTP"
+fi
+
+N_SINCE_BAD_HTTP="$(
+  curl -sS -o /dev/null -w "%{http_code}" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    "$API_URL$API_PREFIX/deliveries/$N_DELIVERY_ID/checkpoints?since=not-a-date"
+)"
+
+if [[ "$N_SINCE_BAD_HTTP" != "400" ]]; then
+  fail "Malformed since must 400 (never the full ledger). HTTP $N_SINCE_BAD_HTTP"
+fi
+
+python3 - "$LOG_DIR/n-ledger.json" "$LOG_DIR/n-since-all.json" "$LOG_DIR/n-since-none.json" <<'PYJSON'
+import json, sys
+
+full = json.load(open(sys.argv[1], encoding="utf-8"))
+since_all = json.load(open(sys.argv[2], encoding="utf-8"))
+since_none = json.load(open(sys.argv[3], encoding="utf-8"))
+
+if len(since_all) != len(full):
+    raise SystemExit("ERROR: since=epoch must return the full ledger ({} vs {})".format(len(since_all), len(full)))
+if since_none != []:
+    raise SystemExit("ERROR: since=future must return no rows (got {})".format(len(since_none)))
+
+print("✓ since narrows the read ({} full rows, 0 future rows, malformed -> 400)".format(len(full)))
+PYJSON
+
 echo
 echo "[N7/9] Checkpoints never drive the state machine..."
 

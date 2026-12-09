@@ -591,6 +591,57 @@ describe("CheckpointsService.listCheckpoints", () => {
       service.listCheckpoints("del-1", supplierActor),
     ).resolves.toEqual([]);
   });
+
+  it("narrows the read to rows after `since` for incremental polls", async () => {
+    const { service, prisma } = makeService();
+    prisma.delivery.findUnique.mockResolvedValue(deliveryFixture());
+    prisma.deliveryCheckpoint.findMany.mockResolvedValue([]);
+
+    await service.listCheckpoints(
+      "del-1",
+      { id: "buyer-1", role: "BUYER" },
+      { since: "2026-12-08T10:00:00.000Z" },
+    );
+
+    expect(prisma.deliveryCheckpoint.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          deliveryId: "del-1",
+          recordedAt: { gt: new Date("2026-12-08T10:00:00.000Z") },
+        },
+      }),
+    );
+  });
+
+  it("rejects a malformed `since` instead of silently returning everything", async () => {
+    const { service, prisma } = makeService();
+    prisma.delivery.findUnique.mockResolvedValue(deliveryFixture());
+
+    await expect(
+      service.listCheckpoints(
+        "del-1",
+        { id: "buyer-1", role: "BUYER" },
+        { since: "not-a-date" },
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.deliveryCheckpoint.findMany).not.toHaveBeenCalled();
+  });
+
+  it("treats an empty `since` as no filter (the full ledger)", async () => {
+    const { service, prisma } = makeService();
+    prisma.delivery.findUnique.mockResolvedValue(deliveryFixture());
+    prisma.deliveryCheckpoint.findMany.mockResolvedValue([]);
+
+    await service.listCheckpoints(
+      "del-1",
+      { id: "buyer-1", role: "BUYER" },
+      { since: "" },
+    );
+
+    expect(prisma.deliveryCheckpoint.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { deliveryId: "del-1" } }),
+    );
+  });
 });
 
 describe("ledger is create-only by construction", () => {

@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Req,
   UseGuards,
 } from "@nestjs/common";
@@ -46,14 +47,22 @@ export class CheckpointsController {
     );
   }
 
+  // `since` (ISO 8601) narrows the read to rows recorded after it — the
+  // buyer map's incremental poll. Validated in the service; the unfiltered
+  // call stays the full ordered ledger.
   @Get(":id/checkpoints")
   listCheckpoints(
     @Req() request: AuthenticatedRequest,
     @Param("id") deliveryId: string,
+    @Query("since") since?: string,
   ) {
-    return this.checkpointsService.listCheckpoints(deliveryId, {
-      id: request.user.id,
-      role: request.user.role,
-    });
+    return this.checkpointsService.listCheckpoints(
+      deliveryId,
+      {
+        id: request.user.id,
+        role: request.user.role,
+      },
+      { since },
+    );
   }
 }

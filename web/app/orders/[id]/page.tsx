@@ -7,11 +7,13 @@ import AuthGuard from "../../../components/auth/auth-guard";
 import { BrandLogo } from "../../../components/brand/logo";
 import { ChatLink } from "../../../components/messages/chat-link";
 import { ArrowLeftIcon, ArrowRightIcon } from "../../../components/mobile/icons";
+import DeliveryMap from "../../../components/orders/delivery-map";
 import {
   authHeaders,
   fetchCurrentUser,
   type UserRole,
 } from "../../../lib/auth";
+import { resolvePoint } from "../../../lib/geo";
 import {
   CHECKOUT_PAYMENT_METHOD_KEY,
   isSelectablePaymentMethod,
@@ -70,6 +72,10 @@ type OrderDetail = {
     province: string | null;
     postalCode: string | null;
     country: string;
+    // Confirmed destination pin when the order carries one (CP15a) — the
+    // buyer's live map drops the marker on it instead of the city centre.
+    lat: number | null;
+    lng: number | null;
   };
   payment: {
     id: string;
@@ -217,6 +223,17 @@ export default function OrderDetailPage() {
   const [checkoutMethod, setCheckoutMethod] = useState<PaymentMethodId | null>(
     null,
   );
+
+  // Destination pin for the buyer's live map: the confirmed GPS pin when the
+  // order carries one, the city centre otherwise (same rule as the transport
+  // overlay); null only when neither resolves.
+  const dropoffPoint = order
+    ? resolvePoint(
+        order.deliveryAddress.lat,
+        order.deliveryAddress.lng,
+        order.deliveryAddress.city,
+      ).point
+    : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -1002,6 +1019,14 @@ export default function OrderDetailPage() {
                               : "On its way"}
                     </span>
                   </div>
+
+                  {/* Live checkpoint map — follows the transporter while the
+                      run is active, then keeps the recorded trail. */}
+                  <DeliveryMap
+                    deliveryId={order.delivery.id}
+                    status={order.delivery.status}
+                    dropoff={dropoffPoint}
+                  />
 
                   <div className="mt-4 space-y-1 text-sm text-[#344238]">
                     {order.delivery.transporter ? (

@@ -58,6 +58,7 @@ record actuals in §3).
 | F2e | Chat header affordances: shop link + dispute entry (F2 follow-up) | 2026-12-08 | done (0d9bb5b, 2026-12-08) |
 | F2f | Chat bubbles-only rows + shop storefront modernisation | 2026-12-08 | done (7fbf354, 2820315, 2026-12-08) |
 | F2g | Notifications screen + orders footer removal | 2026-12-08 | done (9ed2343, 2026-12-08) |
+| F2h | Live checkpoint persistence + buyer order map | 2026-12-09 | done (aa1cbe1, 2026-12-09) |
 
 Update the Status column (`pending` → `in progress` → `done (commit, date)`) as
 work proceeds; a phase that stalls goes back to `pending` with a note in §3.
@@ -1051,6 +1052,32 @@ Z2/Z6 shop-id assertions green).
 
 Cross-phase observations (baseline drift, decisions confirmed mid-flight,
 environment issues). Newest first.
+
+- 2026-12-09 — F2h done (`aa1cbe1`); baselines api **561 → 564** (+3
+  `checkpoints.service.spec.ts` cases for the new `since` filter), web
+  **151 → 153** (+2 contracts in `tests/delivery-tracking.test.mjs`).
+  Gates: api build/test/lint ✓, web test/lint/build ✓, full smoke exit 0
+  (N6 gained three `since` assertions: epoch → full ledger, future → `[]`,
+  malformed → 400). The transport overlay now streams evidence: GPS fixes
+  are throttled into `IN_TRANSIT` checkpoint rows (first fix immediate,
+  then ≥100m/3s or ≥30m/60s; DELIVERED/FAILED never ping; fire-and-forget)
+  using the existing `POST /deliveries/:id/checkpoints` — no API write
+  changes, and the ledger stays append-only. `GET` gained an optional
+  validated `since` (ISO 8601 → `recordedAt > t`, malformed → 400,
+  audience check still first) so the buyer's new order-page map polls
+  incrementally (15s while ASSIGNED/PICKED_UP/IN_TRANSIT, one load for
+  terminal states). The map (new `components/orders/delivery-map.tsx`)
+  shows the destination pin (GPS pin else city centre), the travelled
+  trail and the transporter's last position, with an honest feed caption
+  (live / recorded / unavailable). `LiveMap` gained a `courierTitle` prop
+  (buyer says "Transporter's position"). **Live end-to-end verified with
+  stubbed geolocation**: transporter overlay → 4×201 pings (throttle
+  correctly refused a sub-3s duplicate; `IMPOSSIBLE_SPEED` flagged the
+  synthetic jump — flag-never-block working), buyer order page showed
+  "Live — … 4 positions" with `since=` polls all 200, and a DELIVERED
+  order showed "Positions recorded for this delivery · 7 positions" with
+  no polling; 0 console errors throughout (only the known cold-load 401
+  residue on first paint).
 
 - 2026-12-08 — F2g done (`9ed2343`); baselines web **149 → 151** (+2
   contracts in the new `tests/notifications-screen.test.mjs`; the
